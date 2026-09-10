@@ -7,8 +7,15 @@
       </div>
 
       <div class="portfolio-positioning__actions">
-        <button mat-stroked-button type="button" [disabled]="!vm.selectedClient || !vm.selectedPortfolio || !vm.cashSummary" (click)="openCashDetails(vm)">
-          Cash Details
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="cash-details-toggle"
+          [disabled]="!vm.selectedClient || !vm.selectedPortfolio || !vm.cashSummary"
+          [attr.aria-expanded]="cashDetailsVisible"
+          (click)="toggleCashDetails()"
+        >
+          {{ cashDetailsVisible ? 'Hide Cash Details' : 'Cash Details' }}
         </button>
         <button mat-flat-button type="button" class="portfolio-positioning__primary" (click)="facade.refresh()">Refresh</button>
       </div>
@@ -79,25 +86,19 @@
         <span>Total Unrealized Gain/Loss (CCC)</span>
         <strong>{{ vm.totals.totalUnrealizedGainLossCcc | number: '1.2-2' }}</strong>
       </article>
-      <article class="portfolio-positioning__summary--cash">
-        <span>Total Cash Available</span>
-        <strong>
-          {{ vm.positionCurrency }}
-          {{ vm.cashSummary ? (vm.cashSummary.totalCashAvailable | number: '1.2-2') : '--' }}
-        </strong>
-      </article>
-      <article class="portfolio-positioning__summary--cash">
-        <span>Total Purchasing Power</span>
-        <strong>
-          {{ vm.positionCurrency }}
-          {{ vm.cashSummary ? (vm.cashSummary.totalPurchasingPower | number: '1.2-2') : '--' }}
-        </strong>
-      </article>
       <article>
         <span>Last update</span>
         <strong>{{ vm.lastUpdated ? (vm.lastUpdated | date: 'HH:mm:ss') : '--' }}</strong>
       </article>
     </section>
+
+    @if (cashDetailsVisible && vm.cashSummary) {
+      <app-cash-details
+        [portfolioCurrency]="vm.positionCurrency"
+        [wallets]="vm.wallets"
+        [summary]="vm.cashSummary"
+      />
+    }
 
     <section class="portfolio-positioning__meta">
       <p>Current client portfolio statement with realtime feeder price updates.</p>

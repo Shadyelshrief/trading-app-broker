@@ -12,24 +12,13 @@
     </header>
 
     <section class="performance-page__filters">
-      <mat-form-field appearance="outline" class="performance-page__field performance-page__field--wide">
-        <mat-label>Symbol</mat-label>
-        <input
-          matInput
-          type="text"
-          placeholder="Search symbol ID or name"
-          [formControl]="securityQueryControl"
-          [matAutocomplete]="securityAutocomplete"
-        />
-        <mat-autocomplete #securityAutocomplete="matAutocomplete" (optionSelected)="selectSecurity($event.option.value)">
-          @for (option of vm.securityOptions; track option.symbolId + option.market) {
-            <mat-option [value]="option">
-              <span>{{ option.symbolId }}</span>
-              <small>{{ option.symbolName }} · {{ option.market }} · {{ option.currency }}</small>
-            </mat-option>
-          }
-        </mat-autocomplete>
-      </mat-form-field>
+      <app-asset-autocomplete
+        class="performance-page__field performance-page__field--wide"
+        placeholder="Search symbol ID or name"
+        [control]="securityQueryControl"
+        [options]="vm.securityOptions"
+        (assetSelected)="selectSecurity($event)"
+      />
 
       <mat-form-field appearance="outline" class="performance-page__field">
         <mat-label>Time Period</mat-label>
@@ -60,27 +49,14 @@
         </mat-checkbox>
 
         @if (vm.comparisonEnabled) {
-          <mat-form-field appearance="outline" class="performance-page__comparison-field">
-            <mat-label>Compare Symbol</mat-label>
-            <input
-              matInput
-              type="text"
-              placeholder="Search symbol"
-              [formControl]="comparisonControl"
-              [matAutocomplete]="comparisonAutocomplete"
-            />
-            <mat-autocomplete
-              #comparisonAutocomplete="matAutocomplete"
-              (optionSelected)="selectComparison($event.option.value)"
-            >
-              @for (option of comparisonOptions$ | async; track option.symbolId + option.market) {
-                <mat-option [value]="option">
-                  <span>{{ option.symbolId }}</span>
-                  <small>{{ option.symbolName }} · {{ option.market }} · {{ option.currency }}</small>
-                </mat-option>
-              }
-            </mat-autocomplete>
-          </mat-form-field>
+          <app-asset-autocomplete
+            class="performance-page__comparison-field"
+            label="Compare Symbol"
+            placeholder="Search symbol"
+            [control]="comparisonControl"
+            [options]="(comparisonOptions$ | async) ?? []"
+            (assetSelected)="selectComparison($event)"
+          />
           <button mat-stroked-button type="button" (click)="addComparison()">Add</button>
         }
       </div>

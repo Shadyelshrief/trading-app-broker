@@ -12,7 +12,8 @@ import type { GridOptions } from 'ag-grid-community';
 import { Observable, debounceTime, finalize } from 'rxjs';
 
 import { ProductDetailsDialogService } from '../../market/price-quote/product-details-dialog.service';
-import { MarketDropdownComponent } from '../../shared/components';
+import { WorkspaceLayoutService } from '../../core/layout/workspace/workspace-layout.service';
+import { AssetAutocompleteComponent, MarketDropdownComponent } from '../../shared/components';
 import { MarketGridComponent } from '../../shared/components/market-grid/market-grid.component';
 import type { MarketGridContextAction } from '../../shared/models/market-grid.model';
 import { formatClientDisplay } from '../../shared/utils/client-display.util';
@@ -36,6 +37,7 @@ import { OrderMonitoringFacade } from './order-monitoring.facade';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    AssetAutocompleteComponent,
     MarketDropdownComponent,
     MarketGridComponent,
     ReactiveFormsModule
@@ -52,13 +54,24 @@ export class OrderMonitoringComponent {
   private readonly fb = inject(FormBuilder);
   private readonly dialog = inject(MatDialog);
   private readonly productDetails = inject(ProductDetailsDialogService);
+  private readonly workspace = inject(WorkspaceLayoutService);
   protected readonly vm$ = this.facade.vm$;
-  protected readonly columns = createOrderMonitoringColumns();
+  protected readonly columns = createOrderMonitoringColumns({
+    canModify: (row) => this.facade.permissions.canModify(row.status),
+    canCancel: (row) => this.facade.permissions.canCancel(row.status),
+    modify: (row) => this.openModify(row),
+    cancel: (row) => this.confirmCancel(row)
+  });
   protected readonly selectedRow = signal<OrderMonitoringRow | null>(null);
   protected readonly actionBusy = signal(false);
   protected readonly actionFeedback = signal<{ success: boolean; message: string } | null>(null);
   protected readonly gridOptions: GridOptions<OrderMonitoringRow> = {
-    getRowId: (params) => params.data.orderNumber,
+    getRowId: (params) => params.data.orderId,
+    rowSelection: {
+      mode: 'singleRow',
+      checkboxes: false,
+      enableClickSelection: true
+    },
     suppressScrollOnNewData: true
   };
   protected readonly filters = this.fb.nonNullable.group({
@@ -77,8 +90,6 @@ export class OrderMonitoringComponent {
     { id: 'quote', label: 'Product Details' },
     { id: 'modify', label: 'Modify Order', disabled: (row) => !row || !this.facade.permissions.canModify(row.status) },
     { id: 'cancel', label: 'Cancel Order', disabled: (row) => !row || !this.facade.permissions.canCancel(row.status) },
-    { id: 'suspend', label: 'Suspend Order', disabled: (row) => !row || !this.facade.permissions.canSuspend(row.status) },
-    { id: 'activate', label: 'Activate Order', disabled: (row) => !row || !this.facade.permissions.canActivate(row.status) },
     { id: 'copy', label: 'Copy' },
     { id: 'export', label: 'Export To Excel' },
     { id: 'fit-ideal', label: 'Fit Columns To Ideal Size' },
@@ -96,6 +107,9 @@ export class OrderMonitoringComponent {
     this.filters.controls.symbol.valueChanges.pipe(debounceTime(180), takeUntilDestroyed()).subscribe((value) => {
       if (typeof value === 'string') {
         this.facade.updateSymbolQuery(value);
+        if (!value.trim()) {
+          this.facade.selectSymbol(null);
+        }
       }
     });
     this.filters.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
@@ -139,10 +153,6 @@ export class OrderMonitoringComponent {
     return formatClientDisplay(value);
   }
 
-  protected displaySymbol(value: string | SymbolOption | null): string {
-    return !value ? '' : typeof value === 'string' ? value : `${value.symbolId} - ${value.symbolName}`;
-  }
-
   protected selectClient(client: ClientOption): void {
     this.filters.controls.client.setValue(client, { emitEvent: false });
     this.facade.selectClient(client);
@@ -160,6 +170,30 @@ export class OrderMonitoringComponent {
 
   protected selectRow(row: OrderMonitoringRow): void {
     this.selectedRow.set(row);
+  }
+
+  protected handleCellClick(event: { row: OrderMonitoringRow; field: string }): void {
+    if (event.field !== 'clientFriendlyId') {
+      return;
+    }
+
+    this.facade.resolveClient(event.row).subscribe((client) => {
+      if (!client) {
+        this.actionFeedback.set({ success: false, message: `Client ${event.row.clientFriendlyId} could not be resolved.` });
+        return;
+      }
+
+      this.workspace.openPanel({
+        type: 'client-information',
+        state: {
+          title: 'Client Profile',
+          route: `/app/management/client-information/${encodeURIComponent(client.clientId)}`,
+          section: 'management',
+          screen: 'client-information',
+          context: { clientId: client.clientId }
+        }
+      });
+    });
   }
 
   protected openDetails(row: OrderMonitoringRow): void {
@@ -189,12 +223,6 @@ export class OrderMonitoringComponent {
         return;
       case 'cancel':
         this.confirmCancel(row);
-        return;
-      case 'suspend':
-        this.facade.suspend(row).subscribe(() => this.facade.search());
-        return;
-      case 'activate':
-        this.facade.activate(row).subscribe(() => this.facade.search());
         return;
     }
   }

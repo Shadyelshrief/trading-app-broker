@@ -16,6 +16,8 @@
   background: rgba(8, 18, 29, 0.76);
   font-family: var(--spectrum-font-family);
   font-size: calc(var(--spectrum-font-size) * 1px);
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .price-spectrum-book__header {
@@ -40,6 +42,7 @@
 .price-spectrum-book__table {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 30rem;
   min-height: 0;
   border: 1px solid var(--border-subtle);
   border-radius: 0.35rem;
@@ -145,8 +148,14 @@
   font-size: 0.68rem;
 }
 
-.price-spectrum-book__footer span:last-child {
-  text-align: end;
+.price-spectrum-book__total--bid {
+  grid-column: 1;
+  text-align: right;
+}
+
+.price-spectrum-book__total--offer {
+  grid-column: 3;
+  text-align: left;
 }
 
 .price-spectrum-book__state {
@@ -155,16 +164,4 @@
   min-height: 10rem;
   color: var(--text-secondary);
   text-align: center;
-}
-
-@media (max-width: 860px) {
-  .price-spectrum-book__table-head,
-  .price-spectrum-book__row,
-  .price-spectrum-book__footer {
-    grid-template-columns: 1fr;
-  }
-
-  .price-spectrum-book__footer span:last-child {
-    text-align: start;
-  }
 }

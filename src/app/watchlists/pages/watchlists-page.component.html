@@ -20,7 +20,13 @@
       <section class="watchlists-page__grid" aria-label="Saved watch lists">
         @for (watchList of watchLists; track watchList.id) {
           <article class="watchlists-page__card">
-            <div>
+            <div
+              #watchListDragSource
+              class="watchlists-page__drag-handle"
+              title="Drag to workspace"
+              [attr.data-watch-list-id]="watchList.id"
+              [attr.data-watch-list-name]="watchList.name"
+            >
               <p class="watchlists-page__card-eyebrow">{{ watchList.sourceType.replace('_', ' ') }}</p>
               <h3>{{ watchList.name }}</h3>
             </div>

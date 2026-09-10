@@ -39,7 +39,7 @@ export class ExecutionTickerFacade {
       return {
         rows: state.rows,
         loading: state.loading,
-        error: state.error ?? (missingFeedConfig ? 'No authorized private execution feed topic is configured for this session.' : undefined),
+        error: state.error ?? (missingFeedConfig && state.rows.length === 0 ? 'No authorized private execution feed topic is configured for this session.' : undefined),
         connectionState,
         lastUpdated: state.lastUpdated,
         settings: EXECUTION_TICKER_SETTINGS

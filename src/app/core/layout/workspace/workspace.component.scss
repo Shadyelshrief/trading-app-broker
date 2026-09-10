@@ -105,10 +105,21 @@ p {
   max-width: 100%;
   border: 0;
   border-radius: 0.35rem;
-  overflow-x: hidden;
+  overflow-x: auto;
   overflow-y: auto;
   scrollbar-gutter: stable;
   background: var(--surface-2);
+}
+
+.workspace-shell__market-statuses {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-height: min(35%, 14rem);
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
 :host-context(body.gl-popout-window) .workspace-shell__host {

@@ -151,12 +151,12 @@ export class OrderMonitoringFacade {
   }
 
   cancel(row: OrderMonitoringRow): Observable<OrderActionResult> {
-    return this.service.cancelOrder({ orderNumber: row.orderNumber });
+    return this.service.cancelOrder({ orderNumber: row.orderId });
   }
 
   modify(row: OrderMonitoringRow, changes: { quantity: number; orderPrice?: number }): Observable<OrderActionResult> {
     return this.service.modifyOrder({
-      orderNumber: row.orderNumber,
+      orderNumber: row.orderId,
       orderType: row.orderType,
       quantity: changes.quantity,
       orderPrice: changes.orderPrice,
@@ -166,11 +166,13 @@ export class OrderMonitoringFacade {
     });
   }
 
-  suspend(row: OrderMonitoringRow): Observable<OrderActionResult> {
-    return this.service.suspendOrder({ orderNumber: row.orderNumber });
-  }
+  resolveClient(row: OrderMonitoringRow): Observable<ClientOption | null> {
+    if (row.clientId) {
+      return of({ clientId: row.clientId, clientName: row.clientName, friendlyId: row.clientFriendlyId });
+    }
 
-  activate(row: OrderMonitoringRow): Observable<OrderActionResult> {
-    return this.service.activateOrder({ orderNumber: row.orderNumber });
+    return this.service.searchClients(row.clientFriendlyId).pipe(
+      map((clients) => clients.find((client) => client.friendlyId === row.clientFriendlyId) ?? clients[0] ?? null)
+    );
   }
 }

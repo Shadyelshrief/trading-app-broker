@@ -1,13 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { debounceTime } from 'rxjs';
 
-import { displayChartInstrument } from '../charting/charting.mapper';
+import { AssetAutocompleteComponent } from '../../shared/components';
 import type { ChartInstrument, ComparisonSeries } from '../charting/charting.models';
 
 @Component({
@@ -16,10 +13,8 @@ import type { ChartInstrument, ComparisonSeries } from '../charting/charting.mod
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    MatAutocompleteModule,
     MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule
+    AssetAutocompleteComponent
   ],
   templateUrl: './chart-comparison-panel.component.html',
   styleUrl: './chart-comparison-panel.component.scss',
@@ -35,8 +30,6 @@ export class ChartComparisonPanelComponent {
   readonly removeComparison = output<ChartInstrument>();
 
   protected readonly control = new FormControl<string | ChartInstrument>('', { nonNullable: true });
-  protected readonly displayInstrument = displayChartInstrument;
-
   constructor() {
     this.control.valueChanges.pipe(debounceTime(140)).subscribe((value) => {
       if (typeof value === 'string') {

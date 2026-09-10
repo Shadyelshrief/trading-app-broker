@@ -1,8 +1,19 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, catchError, combineLatest, map, merge, of, scan, shareReplay, startWith, switchMap } from 'rxjs';
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  distinctUntilChanged,
+  map,
+  merge,
+  of,
+  scan,
+  shareReplay,
+  startWith,
+  switchMap
+} from 'rxjs';
 
 import { MarketDataService, WebSocketState } from '../../core/market-data';
-import { WatchListService } from '../../watchlists/services/watch-list.service';
 import {
   DEFAULT_TICKER_SETTINGS,
   TickerMarketFilter,
@@ -31,14 +42,16 @@ interface TradingTickerStreamState {
 @Injectable()
 export class TradingTickerFacade {
   private readonly marketData = inject(MarketDataService);
-  private readonly watchLists = inject(WatchListService);
   private readonly settingsSubject = new BehaviorSubject<TickerSettings>(this.readSettings());
 
   readonly settings$ = this.settingsSubject.asObservable();
+  private readonly feedSettings$ = this.settings$.pipe(
+    distinctUntilChanged((previous, current) => feedSettingsKey(previous) === feedSettingsKey(current))
+  );
 
-  private readonly stream$ = combineLatest([this.settings$, this.watchLists.getWatchLists()]).pipe(
-    switchMap(([settings, watchLists]) => {
-      const symbols = resolveTradingTickerSymbols(settings, watchLists);
+  private readonly stream$ = this.feedSettings$.pipe(
+    switchMap((settings) => {
+      const symbols = resolveTradingTickerSymbols(settings);
       const topics = buildTradingTickerTopics(settings, symbols);
 
       if (topics.length === 0) {
@@ -123,7 +136,9 @@ export class TradingTickerFacade {
   }
 
   updateSpeed(speed: number): void {
-    this.updateSettings({ speed: Number.isFinite(speed) ? speed : DEFAULT_TICKER_SETTINGS.speed });
+    this.updateSettings({
+      speed: Number.isFinite(speed) ? Math.min(120, Math.max(8, speed)) : DEFAULT_TICKER_SETTINGS.speed
+    });
   }
 
   private updateSettings(patch: Partial<TickerSettings>): void {
@@ -136,13 +151,21 @@ export class TradingTickerFacade {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
 
     if (!raw) {
-      return { ...DEFAULT_TICKER_SETTINGS, mode: 'MARKET_FEED' };
+      return { ...DEFAULT_TICKER_SETTINGS, market: 'all', mode: 'MARKET_FEED' };
     }
 
     try {
       return { ...DEFAULT_TICKER_SETTINGS, mode: 'MARKET_FEED', ...(JSON.parse(raw) as Partial<TickerSettings>) };
     } catch {
-      return { ...DEFAULT_TICKER_SETTINGS, mode: 'MARKET_FEED' };
+      return { ...DEFAULT_TICKER_SETTINGS, market: 'all', mode: 'MARKET_FEED' };
     }
   }
+}
+
+function feedSettingsKey(settings: TickerSettings): string {
+  return JSON.stringify({
+    market: settings.market,
+    sector: settings.sector,
+    mode: settings.mode
+  });
 }

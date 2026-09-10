@@ -22,6 +22,12 @@ export const APP_MENU_GROUPS: readonly NavMenuGroup[] = [
     label: 'Markets',
     items: [
       {
+        id: 'pricing-market-status',
+        label: 'Market Status',
+        icon: 'activity',
+        routerLink: appRoute('/pricing/market-status')
+      },
+      {
         id: 'pricing-full-market',
         label: 'Market Watch',
         icon: 'grid',
@@ -53,7 +59,7 @@ export const APP_MENU_GROUPS: readonly NavMenuGroup[] = [
       },
       {
         id: 'pricing-market-depth-by-order',
-        label: 'Order Book',
+        label: 'Depth by Order',
         icon: 'layers',
         routerLink: appRoute('/pricing/market-depth-by-order')
       },
@@ -132,22 +138,9 @@ export const APP_MENU_GROUPS: readonly NavMenuGroup[] = [
       },
       {
         id: 'pricing-watch-lists',
-        label: 'Watch Lists',
+        label: 'Watchlist',
         icon: 'list',
-        children: [
-          {
-            id: 'pricing-saved-watch-lists',
-            label: 'My Watchlists',
-            icon: 'list',
-            routerLink: appRoute('/pricing/saved-watch-lists')
-          },
-          {
-            id: 'pricing-create-watch-list',
-            label: 'New Watchlist',
-            icon: 'sliders',
-            routerLink: appRoute('/pricing/create-watch-list')
-          }
-        ]
+        routerLink: appRoute('/pricing/watch-lists')
       }
     ]
   },

@@ -53,14 +53,31 @@
   display: flex;
   gap: 0.7rem;
   flex-wrap: wrap;
+  margin-inline-start: auto;
 }
 
 .charting__header-stats article {
   min-width: 8.5rem;
-  padding: 0.65rem 0.8rem;
+  min-height: 3.5rem;
+  padding: 0.45rem 0.7rem;
   border: 1px solid rgba(95, 140, 185, 0.2);
   border-radius: 0.8rem;
   background: rgba(255, 255, 255, 0.04);
+}
+
+::ng-deep .charting__instrument-option {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+}
+
+::ng-deep .charting__instrument-option small {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .charting__header-stats span,
@@ -152,5 +169,14 @@
   .charting__filters mat-form-field,
   .charting__instrument-field {
     width: 100% !important;
+  }
+
+  .charting__header-stats {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .charting__header-stats article {
+    flex: 1 1 8rem;
   }
 }

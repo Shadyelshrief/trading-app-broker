@@ -1,5 +1,17 @@
 import { NgClass, NgStyle } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  ViewChild,
+  computed,
+  effect,
+  input,
+  output,
+  signal
+} from '@angular/core';
+
+import { resolveTickerDurationSeconds } from './market-ticker.util';
 
 export type MarketTickerType = 'TRADING' | 'PRICING' | 'ANNOUNCEMENTS';
 export type MarketTickerDirection = 'rtl' | 'ltr';
@@ -28,11 +40,6 @@ export interface MarketTickerItem {
   raw?: unknown;
 }
 
-const MIN_TICKER_DURATION_SECONDS = 12;
-const MAX_TICKER_DURATION_SECONDS = 420;
-const SECONDS_PER_MARKET_ITEM = 2.8;
-const SECONDS_PER_ANNOUNCEMENT_ITEM = 5.5;
-
 @Component({
   selector: 'app-market-ticker',
   standalone: true,
@@ -42,6 +49,15 @@ const SECONDS_PER_ANNOUNCEMENT_ITEM = 5.5;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MarketTickerComponent {
+  private tickerTrack?: ElementRef<HTMLElement>;
+  private previousDuration?: number;
+
+  @ViewChild('tickerTrack')
+  private set tickerTrackElement(track: ElementRef<HTMLElement> | undefined) {
+    this.tickerTrack = track;
+    this.refreshScrollDistance();
+  }
+
   readonly items = input<readonly MarketTickerItem[]>([]);
   readonly tickerType = input<MarketTickerType>('PRICING');
   readonly speed = input(36);
@@ -64,25 +80,37 @@ export class MarketTickerComponent {
     return items.length > 0 ? items : [];
   });
   protected readonly duplicatedItems = computed(() => [...this.tickerItems(), ...this.tickerItems()]);
-  private readonly scrollDurationSeconds = computed(() => {
-    const itemCount = Math.max(1, this.tickerItems().length);
-    const configuredDuration = Math.max(MIN_TICKER_DURATION_SECONDS, this.speed());
-    const secondsPerItem =
-      this.tickerType() === 'ANNOUNCEMENTS' ? SECONDS_PER_ANNOUNCEMENT_ITEM : SECONDS_PER_MARKET_ITEM;
-    const contentAwareDuration = itemCount * secondsPerItem;
-
-    return Math.min(MAX_TICKER_DURATION_SECONDS, Math.max(configuredDuration, contentAwareDuration));
-  });
+  protected readonly scrollDurationSeconds = computed(() => resolveTickerDurationSeconds(this.speed()));
+  private readonly scrollDistancePixels = signal(0);
+  protected readonly animationName = signal('market-ticker-scroll-a');
   protected readonly cssVariables = computed(() => ({
     '--market-ticker-duration': `${this.scrollDurationSeconds()}s`,
-    '--market-ticker-direction-start': this.direction() === 'rtl' ? '0%' : '-50%',
-    '--market-ticker-direction-end': this.direction() === 'rtl' ? '-50%' : '0%',
+    '--market-ticker-direction-start':
+      this.direction() === 'rtl' ? '0px' : `-${this.scrollDistancePixels()}px`,
+    '--market-ticker-direction-end':
+      this.direction() === 'rtl' ? `-${this.scrollDistancePixels()}px` : '0px',
     '--market-ticker-animation-state': this.animationState(),
     '--market-ticker-font-size': `${this.settings().fontSize ?? 13}px`,
     '--market-ticker-font-family': this.settings().fontFamily ?? 'IBM Plex Sans, sans-serif'
   }));
 
   constructor() {
+    effect(
+      () => {
+        const duration = this.scrollDurationSeconds();
+
+        if (this.previousDuration !== undefined && this.previousDuration !== duration) {
+          this.refreshScrollDistance();
+          this.animationName.update((name) =>
+            name === 'market-ticker-scroll-a' ? 'market-ticker-scroll-b' : 'market-ticker-scroll-a'
+          );
+        }
+
+        this.previousDuration = duration;
+      },
+      { allowSignalWrites: true }
+    );
+
     effect(
       () => {
         const activeIds = new Set<string>();
@@ -121,6 +149,14 @@ export class MarketTickerComponent {
   protected resume(): void {
     this.hoverPaused.set(false);
     this.pausedChanged.emit(false);
+  }
+
+  protected refreshScrollDistance(): void {
+    const width = this.tickerTrack?.nativeElement.scrollWidth ?? 0;
+
+    if (width > 0) {
+      this.scrollDistancePixels.set(width / 2);
+    }
   }
 
   protected directionClass(item: MarketTickerItem): string {

@@ -1,7 +1,29 @@
 import { WebSocketState } from '../../core/market-data';
+import type { OrderMonitoringRow } from '../services/order.models';
 import { ExecutionConnectionState, ExecutionOrderSide, ExecutionTickerRow } from './execution-ticker.models';
 
 type UnknownRecord = Record<string, unknown>;
+
+export function mapMonitoringRowToExecutionTickerRow(row: OrderMonitoringRow): ExecutionTickerRow {
+  return {
+    id: `history:${row.orderId}:${row.executedQuantity}`,
+    marketName: row.marketName || row.market || '',
+    orderNumber: row.orderNumber,
+    symbolId: row.symbolId,
+    symbolName: row.symbolName,
+    currency: row.currency,
+    portfolioNumber: row.portfolio,
+    clientId: row.clientFriendlyId || row.clientId,
+    clientName: row.clientName,
+    orderSide: row.orderSide ?? 'BUY',
+    transactionType: row.status,
+    price: row.price,
+    quantity: row.executedQuantity,
+    remainingQuantity: row.remainingQuantity,
+    receivedAt: row.updatedAt,
+    raw: row.raw
+  };
+}
 
 export function mapExecutionPayloadToRows(payload: unknown, topic: string): ExecutionTickerRow[] {
   return unwrapExecutionPayload(payload)

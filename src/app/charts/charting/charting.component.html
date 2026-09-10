@@ -6,41 +6,17 @@
         <h2>Charts</h2>
       </div>
 
-      <div class="charting__header-stats">
-        <article>
-          <span>Last Price</span>
-          <strong>{{ vm.lastPrice ?? '--' }}</strong>
-        </article>
-        <article>
-          <span>Last Update</span>
-          <strong>{{ vm.lastUpdated ? (vm.lastUpdated | date: 'HH:mm:ss') : '--' }}</strong>
-        </article>
-      </div>
     </header>
 
     <section class="charting__filters">
-      <mat-form-field appearance="outline" class="charting__instrument-field">
-        <mat-label>Symbol / Index</mat-label>
-        <input
-          matInput
-          type="text"
-          placeholder="Search symbol or index"
-          [formControl]="instrumentControl"
-          [matAutocomplete]="instrumentAutocomplete"
-        />
-        <mat-autocomplete
-          #instrumentAutocomplete="matAutocomplete"
-          [displayWith]="displayInstrument"
-          (optionSelected)="selectInstrument($event.option.value)"
-        >
-          @for (instrument of vm.instrumentOptions; track instrument.type + instrument.market + instrument.id) {
-            <mat-option [value]="instrument">
-              <span>{{ instrument.id }}</span>
-              <small>{{ instrument.name }} · {{ instrument.market }} · {{ instrument.type }}</small>
-            </mat-option>
-          }
-        </mat-autocomplete>
-      </mat-form-field>
+      <app-asset-autocomplete
+        class="charting__instrument-field"
+        label="Symbol / Index"
+        placeholder="Search symbol or index"
+        [control]="instrumentControl"
+        [options]="vm.instrumentOptions"
+        (assetSelected)="selectInstrument($event)"
+      />
 
       <mat-form-field appearance="outline">
         <mat-label>Time Period</mat-label>
@@ -68,6 +44,17 @@
           }
         </mat-select>
       </mat-form-field>
+
+      <div class="charting__header-stats">
+        <article>
+          <span>Last Price</span>
+          <strong>{{ vm.lastPrice ?? '--' }}</strong>
+        </article>
+        <article>
+          <span>Last Update</span>
+          <strong>{{ vm.lastUpdated ? (vm.lastUpdated | date: 'HH:mm:ss') : '--' }}</strong>
+        </article>
+      </div>
 
       @if (vm.timePeriod === 'CUSTOM') {
         <mat-form-field appearance="outline">

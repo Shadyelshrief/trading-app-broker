@@ -43,14 +43,19 @@ export function mapOrderLookupsResponse(response: unknown): OrderLookups {
 }
 
 export function mapCalculationResponse(response: unknown): OrderCalculationResult {
-  const record = toRecord(response) ?? {};
+  const envelope = toRecord(response) ?? {};
+  const record = toRecord(envelope['body']) ?? envelope;
+  const commission = toNumber(record['estimatedCommission'] ?? record['commission']) ?? 0;
+  const vat = toNumber(record['estimatedVat'] ?? record['vat']) ?? 0;
 
   return {
     quantity: toNumber(record['quantity']) ?? 0,
     orderPrice: toNumber(record['orderPrice'] ?? record['price']) ?? 0,
-    tradeAmount: toNumber(record['tradeAmount'] ?? record['trade_amount']) ?? 0,
-    fees: toNumber(record['fees'] ?? record['orderFees']) ?? 0,
-    orderAmount: toNumber(record['orderAmount'] ?? record['totalOrderAmount']) ?? 0
+    tradeAmount: toNumber(record['tradeValue'] ?? record['tradeAmount'] ?? record['trade_amount']) ?? 0,
+    commission,
+    vat,
+    fees: toNumber(record['fees'] ?? record['orderFees']) ?? commission + vat,
+    orderAmount: toNumber(record['totalRequiredOrReceived'] ?? record['orderAmount'] ?? record['totalOrderAmount']) ?? 0
   };
 }
 
@@ -193,7 +198,9 @@ export function applyOrderEventToRows(rows: readonly OrderMonitoringRow[], event
     return [...rows];
   }
 
-  const existingIndex = rows.findIndex((item) => item.orderNumber === row.orderNumber);
+  const existingIndex = rows.findIndex(
+    (item) => item.orderId === row.orderId || item.orderNumber === row.orderNumber
+  );
 
   if (existingIndex === -1) {
     return [row, ...rows];
@@ -242,13 +249,15 @@ function mapCashAccountOption(value: unknown): CashAccountOption | null {
 
 function mapOrderMonitoringRow(value: unknown): OrderMonitoringRow | null {
   const record = toRecord(value);
-  const orderNumber = toString(record?.['orderNumber'] ?? record?.['order_number'] ?? record?.['id'] ?? record?.['friendlyId']);
+  const orderId = toString(record?.['id'] ?? record?.['orderId'] ?? record?.['order_id'] ?? record?.['orderNumber']);
+  const orderNumber = toString(record?.['friendlyId'] ?? record?.['friendly_id'] ?? record?.['orderNumber'] ?? record?.['order_number'] ?? orderId);
 
-  if (!record || !orderNumber) {
+  if (!record || !orderId || !orderNumber) {
     return null;
   }
 
   return {
+    orderId,
     orderNumber,
     clientId: toString(record['clientId'] ?? record['client_id']) ?? '',
     clientFriendlyId:
@@ -269,9 +278,12 @@ function mapOrderMonitoringRow(value: unknown): OrderMonitoringRow | null {
     symbolId: toString(record['symbolId'] ?? record['symbol'] ?? record['symbolName']) ?? '',
     symbolShortName: toString(record['symbolShortName'] ?? record['shortName']) ?? '',
     symbolName: toString(record['symbolName'] ?? record['name']) ?? '',
-    market: toString(record['market'] ?? record['exchange'] ?? record['marketName']),
+    market: toString(record['marketCode'] ?? record['market_code'] ?? record['market'] ?? record['exchange']),
+    marketName: toString(record['marketName'] ?? record['market_name'] ?? record['market']) ?? '',
+    brokerName: toString(record['brokerName'] ?? record['broker_name']) ?? '',
+    marketOrderNumber: toString(record['exchangeOrderId'] ?? record['exchange_order_id'] ?? record['marketOrderNumber']) ?? '',
     price: toNumber(record['price'] ?? record['orderPrice']) ?? toString(record['price'] ?? record['orderPrice']) ?? '--',
-    currency: toString(record['currency']) ?? '',
+    currency: resolveOrderCurrency(record),
     quantity: toNumber(record['quantity'] ?? record['orderQuantity']) ?? 0,
     executedQuantity: toNumber(record['executedQuantity'] ?? record['executed_quantity']) ?? 0,
     remainingQuantity:
@@ -279,7 +291,7 @@ function mapOrderMonitoringRow(value: unknown): OrderMonitoringRow | null {
       Math.max(0, (toNumber(record['quantity'] ?? record['orderQuantity']) ?? 0) - (toNumber(record['executedQuantity'] ?? record['executed_quantity']) ?? 0)),
     expiryDate: toString(record['expiryDate'] ?? record['expiry_date'] ?? record['createdAt']) ?? '',
     removedFromSystem: Boolean(record['removedFromSystem'] ?? record['removed_from_system']),
-    updatedAt: resolveTimestamp(record['updatedAt'] ?? record['updated_at'] ?? record['timestamp']),
+    updatedAt: resolveTimestamp(record['updatedAt'] ?? record['updated_at'] ?? record['timestamp'] ?? record['createdAt']),
     raw: value
   };
 }
@@ -340,6 +352,36 @@ function normalizeLookupValue(label: string): string {
 function mapSide(value: unknown): 'BUY' | 'SELL' | undefined {
   const normalized = toString(value)?.toUpperCase();
   return normalized === 'BUY' || normalized === 'SELL' ? normalized : undefined;
+}
+
+function resolveOrderCurrency(record: Record<string, unknown>): string {
+  const currency = toRecord(record['currency']);
+  const friendlyCurrency = toString(
+    record['currencyCode'] ??
+    record['currency_code'] ??
+    record['currencyShortName'] ??
+    record['currency_short_name'] ??
+    record['currencyName'] ??
+    record['currency_name'] ??
+    currency?.['code'] ??
+    currency?.['shortName'] ??
+    currency?.['name'] ??
+    record['currency']
+  );
+
+  if (friendlyCurrency && !isUuid(friendlyCurrency)) {
+    return friendlyCurrency.toUpperCase();
+  }
+
+  const market = toString(record['marketCode'] ?? record['market_code'] ?? record['marketName'] ?? record['market'])?.toUpperCase();
+  if (market?.includes('TADAWUL') || market?.includes('SAUDI')) {
+    return 'SAR';
+  }
+  return market === 'ADX' || market === 'DFM' || market?.includes('ABU DHABI') || market?.includes('DUBAI') ? 'AED' : '';
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
 function mapArray(response: unknown): unknown[] {

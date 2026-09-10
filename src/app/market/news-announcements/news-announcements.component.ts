@@ -2,7 +2,6 @@ import { AsyncPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -13,13 +12,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { WorkspaceLayoutService } from '../../core/layout/workspace/workspace-layout.service';
-import { MarketDropdownComponent } from '../../shared/components';
+import { AssetAutocompleteComponent, MarketDropdownComponent } from '../../shared/components';
 import { MarketGridComponent } from '../../shared/components/market-grid/market-grid.component';
 import { MarketGridContextAction } from '../../shared/models/market-grid.model';
-import {
-  displayNewsSymbol,
-  normalizeNewsMarket
-} from './news-announcements.filters';
+import { normalizeNewsMarket } from './news-announcements.filters';
 import { hasSymbol } from './news-announcements.mapper';
 import { NewsAnnouncementsFacade } from './news-announcements.facade';
 import { ProductDetailsDialogService } from '../price-quote/product-details-dialog.service';
@@ -36,7 +32,6 @@ import {
     AsyncPipe,
     DatePipe,
     ReactiveFormsModule,
-    MatAutocompleteModule,
     MatButtonModule,
     MatCheckboxModule,
     MatDatepickerModule,
@@ -44,6 +39,7 @@ import {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    AssetAutocompleteComponent,
     MarketDropdownComponent,
     MarketGridComponent
   ],
@@ -134,8 +130,6 @@ export class NewsAnnouncementsComponent {
       .pipe(distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((date) => this.facade.updateToDate(formatDateForApi(date)));
   }
-
-  protected readonly displaySymbol = displayNewsSymbol;
 
   protected openNewsDetail(row: NewsAnnouncementRow): void {
     this.workspace.openScreen({

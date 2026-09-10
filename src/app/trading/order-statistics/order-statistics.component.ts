@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { debounceTime } from 'rxjs';
 
-import { MarketDropdownComponent } from '../../shared/components';
+import { AssetAutocompleteComponent, MarketDropdownComponent } from '../../shared/components';
 import { MarketGridComponent } from '../../shared/components/market-grid/market-grid.component';
 import { formatClientDisplay } from '../../shared/utils/client-display.util';
 import type { ClientOption, SymbolOption } from '../services/order.models';
@@ -26,6 +26,7 @@ import { OrderStatisticsFacade } from './order-statistics.facade';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    AssetAutocompleteComponent,
     MarketDropdownComponent,
     MarketGridComponent,
     ReactiveFormsModule
@@ -63,6 +64,9 @@ export class OrderStatisticsComponent {
     this.filters.controls.symbol.valueChanges.pipe(debounceTime(180), takeUntilDestroyed()).subscribe((value) => {
       if (typeof value === 'string') {
         this.facade.updateSymbolQuery(value);
+        if (!value.trim()) {
+          this.facade.selectSymbol(null);
+        }
       }
     });
     this.filters.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
@@ -80,10 +84,6 @@ export class OrderStatisticsComponent {
 
   protected displayClient(value: string | ClientOption | null): string {
     return formatClientDisplay(value);
-  }
-
-  protected displaySymbol(value: string | SymbolOption | null): string {
-    return !value ? '' : typeof value === 'string' ? value : `${value.symbolId} - ${value.symbolName}`;
   }
 
   protected selectClient(client: ClientOption): void {

@@ -1,5 +1,14 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
+export function expiryAfterDateValidator(referenceDate: () => string): ValidatorFn {
+  return (control) => {
+    if (!control.value) return null;
+    const expiry = Date.parse(`${control.value}T00:00:00Z`);
+    const reference = Date.parse(`${referenceDate()}T00:00:00Z`);
+    return Number.isFinite(expiry) && expiry > reference ? null : { expiryDateAfterToday: true };
+  };
+}
+
 export const pricePrecisionValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const value = control.value;
 

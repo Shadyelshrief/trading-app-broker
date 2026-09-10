@@ -6,15 +6,12 @@
         <h2>Product Details</h2>
       </div>
 
-      <mat-form-field appearance="outline" class="price-quote__selector">
-        <mat-label>Selected Symbol</mat-label>
-        <input matInput [formControl]="symbolControl" [matAutocomplete]="symbolAutocomplete" />
-        <mat-autocomplete #symbolAutocomplete="matAutocomplete" [displayWith]="displaySymbol">
-          @for (symbol of vm.availableSymbols; track symbol.market + ':' + symbol.symbolId) {
-            <mat-option [value]="symbol">{{ symbol.symbolId }} - {{ symbol.symbolName }}</mat-option>
-          }
-        </mat-autocomplete>
-      </mat-form-field>
+      <app-asset-autocomplete
+        class="price-quote__selector"
+        label="Selected Symbol"
+        [control]="symbolControl"
+        [options]="vm.availableSymbols"
+      />
     </header>
 
     <section class="price-quote__summary">

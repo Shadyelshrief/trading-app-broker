@@ -3,10 +3,24 @@
     <header class="saved-watch-list__header">
       <div>
         <p class="saved-watch-list__eyebrow">Pricing</p>
-        <h2>{{ vm.config?.name ?? 'Saved Watch List' }}</h2>
+        <h2>Watchlist</h2>
       </div>
 
       <div class="saved-watch-list__actions">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="saved-watch-list__selector">
+          <mat-label>Watchlist</mat-label>
+          <mat-select
+            aria-label="Watchlist"
+            [value]="vm.config?.id ?? ''"
+            (valueChange)="selectWatchList($event)"
+          >
+            @for (watchList of vm.watchLists; track watchList.id) {
+              <mat-option [value]="watchList.id">{{ watchList.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <button mat-flat-button type="button" (click)="openCreateWatchList()">New</button>
         @if (vm.config) {
           <button mat-stroked-button type="button" (click)="editWatchList(vm.config)">Edit</button>
           <button mat-stroked-button type="button" (click)="deleteWatchList(vm.config)">Delete</button>
@@ -21,7 +35,7 @@
     }
 
     <section class="saved-watch-list__meta">
-      <p>{{ vm.rows.length }} symbols</p>
+      <p>{{ vm.config?.name ?? 'No watchlist selected' }} · {{ vm.rows.length }} symbols</p>
       <p>Last update: {{ vm.lastUpdatedAt ? (vm.lastUpdatedAt | date: 'HH:mm:ss') : '--' }}</p>
     </section>
 

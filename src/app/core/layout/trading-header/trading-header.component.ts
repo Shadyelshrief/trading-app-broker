@@ -7,7 +7,6 @@ import { ShellLayoutService } from '../shell-layout.service';
 import { TradingIconComponent } from '../trading-icon/trading-icon.component';
 import { WorkspaceLayoutService } from '../workspace/workspace-layout.service';
 import { HeaderCommandSearchComponent } from './header-command-search.component';
-import { HeaderMarketStatusComponent } from './header-market-status.component';
 
 @Component({
   selector: 'app-trading-header',
@@ -16,8 +15,7 @@ import { HeaderMarketStatusComponent } from './header-market-status.component';
     MatFormFieldModule,
     MatSelectModule,
     TradingIconComponent,
-    HeaderCommandSearchComponent,
-    HeaderMarketStatusComponent
+    HeaderCommandSearchComponent
   ],
   templateUrl: './trading-header.component.html',
   styleUrl: './trading-header.component.scss',

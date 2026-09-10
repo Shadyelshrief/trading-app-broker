@@ -12,25 +12,13 @@
       <div class="time-sales__heading">
         <mat-checkbox [formControl]="allSymbolsControl">All Symbols</mat-checkbox>
 
-        <mat-form-field appearance="outline" class="time-sales__symbol-field">
-          <mat-label>Symbol search</mat-label>
-          <input
-            matInput
-            type="text"
-            [formControl]="symbolControl"
-            [matAutocomplete]="symbolAuto"
-            placeholder="Search symbol ID or symbol name"
-          />
-          <mat-autocomplete #symbolAuto="matAutocomplete" [displayWith]="displaySymbol.bind(this)">
-            @for (option of vm.filteredSymbolOptions; track option.marketShortName + '-' + option.symbolId) {
-              <mat-option [value]="option">
-                <span class="time-sales__option-symbol">{{ option.symbolId }}</span>
-                <span class="time-sales__option-name">{{ option.symbolName }}</span>
-                <span class="time-sales__option-market">{{ option.marketShortName }}</span>
-              </mat-option>
-            }
-          </mat-autocomplete>
-        </mat-form-field>
+        <app-asset-autocomplete
+          class="time-sales__symbol-field"
+          label="Symbol search"
+          placeholder="Search symbol ID or symbol name"
+          [control]="symbolControl"
+          [options]="vm.filteredSymbolOptions"
+        />
 
         <app-market-dropdown
           [includeAll]="true"

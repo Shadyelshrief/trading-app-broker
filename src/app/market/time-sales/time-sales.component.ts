@@ -2,15 +2,13 @@ import { AsyncPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
-import { LinkedFilterGroupControlComponent, MarketDropdownComponent } from '../../shared/components';
+import { AssetAutocompleteComponent, LinkedFilterGroupControlComponent, MarketDropdownComponent } from '../../shared/components';
 import { MarketGridComponent } from '../../shared/components/market-grid/market-grid.component';
 import { MarketGridContextAction } from '../../shared/models/market-grid.model';
 import {
@@ -32,12 +30,11 @@ import { SymbolOption, TimeSalesRow } from './time-sales.models';
     AsyncPipe,
     DatePipe,
     ReactiveFormsModule,
-    MatAutocompleteModule,
     MatButtonModule,
     MatCheckboxModule,
-    MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    AssetAutocompleteComponent,
     LinkedFilterGroupControlComponent,
     MarketDropdownComponent,
     MarketGridComponent
@@ -116,6 +113,11 @@ export class TimeSalesComponent implements OnInit {
       .subscribe((value) => {
         if (typeof value === 'string') {
           this.facade.updateSymbolQuery(value);
+          if (!value.trim()) {
+            this.currentSymbol = null;
+            this.facade.selectSymbol(null);
+            this.linkedFilters.publish(this.linkedFilterGroup(), this.linkedFilterSourceId, 'symbol', null);
+          }
           return;
         }
 
@@ -145,14 +147,6 @@ export class TimeSalesComponent implements OnInit {
 
   ngOnInit(): void {
     this.setLinkedFilterGroup(readLinkedFilterGroupFromState(this.state()));
-  }
-
-  protected displaySymbol(option: string | SymbolOption | null): string {
-    if (!option) {
-      return '';
-    }
-
-    return typeof option === 'string' ? option : `${option.symbolId} - ${option.symbolName}`;
   }
 
   protected setLinkedFilterGroup(groupId: LinkedFilterGroupId | null): void {

@@ -29,15 +29,11 @@
         (valueChange)="filters.controls.market.setValue($event)"
       />
 
-      <mat-form-field appearance="outline">
-        <mat-label>Symbol</mat-label>
-        <input matInput type="text" formControlName="symbol" [matAutocomplete]="symbolAutocomplete" />
-        <mat-autocomplete #symbolAutocomplete="matAutocomplete" [displayWith]="displaySymbol" (optionSelected)="selectSymbol($event.option.value)">
-          @for (symbol of vm.symbolOptions; track symbol.symbolId + symbol.market) {
-            <mat-option [value]="symbol">{{ symbol.symbolId }} · {{ symbol.symbolName }}</mat-option>
-          }
-        </mat-autocomplete>
-      </mat-form-field>
+      <app-asset-autocomplete
+        [control]="filters.controls.symbol"
+        [options]="vm.symbolOptions"
+        (assetSelected)="selectSymbol($event)"
+      />
 
       <mat-form-field appearance="outline">
         <mat-label>Order Type</mat-label>

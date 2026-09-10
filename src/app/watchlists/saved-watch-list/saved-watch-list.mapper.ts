@@ -40,8 +40,10 @@ export function getWatchListSymbolUniverse(): SymbolOption[] {
   });
 }
 
-export function resolveSymbolsForWatchList(config: WatchListConfig): SymbolOption[] {
-  const universe = getWatchListSymbolUniverse();
+export function resolveSymbolsForWatchList(
+  config: WatchListConfig,
+  universe: readonly SymbolOption[] = getWatchListSymbolUniverse()
+): SymbolOption[] {
 
   if (config.sourceType === 'SELECTED_SYMBOLS') {
     return dedupeSymbols(config.selectedSymbols ?? []);
@@ -53,7 +55,7 @@ export function resolveSymbolsForWatchList(config: WatchListConfig): SymbolOptio
     return filtered;
   }
 
-  return universe;
+  return [...universe];
 }
 
 export function buildWatchListTickTopics(symbols: readonly SymbolOption[]): string[] {

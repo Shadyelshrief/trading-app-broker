@@ -1,4 +1,17 @@
 <section class="workspace-shell" (change)="workspace.markDirty()" (input)="workspace.markDirty()">
+  @if (workspace.marketStatuses().length) {
+    <div class="workspace-shell__market-statuses" aria-label="Workspace market statuses">
+      @for (row of workspace.marketStatuses(); track row.id) {
+        <app-header-market-status
+          [selection]="row"
+          [closable]="true"
+          (selectionChange)="workspace.updateMarketStatus(row.id, $event)"
+          (closeRequested)="workspace.removeMarketStatus(row.id)"
+        />
+      }
+    </div>
+  }
+
   @if (workspace.pendingPopoutCount() > 0) {
     <aside class="workspace-shell__restore" aria-live="polite">
       <div>

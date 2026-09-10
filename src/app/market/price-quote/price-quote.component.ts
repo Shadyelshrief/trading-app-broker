@@ -2,11 +2,9 @@ import { AsyncPipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { debounceTime } from 'rxjs';
 
+import { AssetAutocompleteComponent } from '../../shared/components';
 import { MarketChartComponent } from '../../shared/components/market-chart/market-chart.component';
 import { MarketChartSeries } from '../../shared/models/market-chart.model';
 import { FullMarketRow } from '../models/full-market-row.model';
@@ -17,7 +15,7 @@ import { PriceQuoteViewModel } from './price-quote.models';
 @Component({
   selector: 'app-price-quote',
   standalone: true,
-  imports: [AsyncPipe, DecimalPipe, NgClass, ReactiveFormsModule, MatAutocompleteModule, MatFormFieldModule, MatInputModule, MarketChartComponent],
+  imports: [AsyncPipe, DecimalPipe, NgClass, ReactiveFormsModule, AssetAutocompleteComponent, MarketChartComponent],
   templateUrl: './price-quote.component.html',
   styleUrl: './price-quote.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,10 +49,6 @@ export class PriceQuoteComponent {
         this.symbolControl.setValue(quote.symbolId, { emitEvent: false });
       }
     });
-  }
-
-  protected displaySymbol(value: string | FullMarketRow | null): string {
-    return typeof value === 'string' ? value : value ? `${value.symbolId} - ${value.symbolName}` : '';
   }
 
   protected selectSymbol(symbol: FullMarketRow): void {

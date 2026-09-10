@@ -10,7 +10,7 @@
 
 .trading-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 20rem) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.62rem;
   width: 100%;
@@ -22,13 +22,9 @@
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.22);
 }
 
-.trading-header__market-status {
-  min-width: 0;
-  overflow: hidden;
-}
-
 .trading-header__search {
   min-width: 0;
+  max-width: 32rem;
 }
 
 .trading-header__actions,
@@ -206,7 +202,7 @@
 
 @media (max-width: 1120px) {
   .trading-header {
-    grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .trading-header__workspace-field {
@@ -216,7 +212,7 @@
 
 @media (max-width: 960px) {
   .trading-header {
-    grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 11rem) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.38rem;
   }
 
@@ -237,7 +233,7 @@
 
 @media (max-width: 720px) {
   .trading-header {
-    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 9rem) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .trading-header__workspace-delete,
@@ -256,7 +252,7 @@
 
 @media (max-width: 540px) {
   .trading-header {
-    grid-template-columns: minmax(0, 1fr) minmax(7rem, 8rem);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .trading-header__actions {

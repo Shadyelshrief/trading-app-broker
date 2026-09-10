@@ -2,6 +2,8 @@ import { AsyncPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 
 import { WorkspaceLayoutService } from '../../core/layout/workspace/workspace-layout.service';
 import { ProductDetailsDialogService } from '../../market/price-quote/product-details-dialog.service';
@@ -14,7 +16,7 @@ import { WatchListConfig, WatchListRow } from './saved-watch-list.models';
 @Component({
   selector: 'app-saved-watch-list',
   standalone: true,
-  imports: [AsyncPipe, DatePipe, MatButtonModule, MatDialogModule, MarketGridComponent],
+  imports: [AsyncPipe, DatePipe, MatButtonModule, MatDialogModule, MatFormFieldModule, MatSelectModule, MarketGridComponent],
   templateUrl: './saved-watch-list.component.html',
   styleUrl: './saved-watch-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,6 +29,8 @@ export class SavedWatchListComponent {
   protected readonly workspace = inject(WorkspaceLayoutService);
   private readonly productDetails = inject(ProductDetailsDialogService);
   private readonly dialog = inject(MatDialog);
+  private createDialogOpened = false;
+  private selectedWatchListId: string | null = null;
   protected readonly vm$ = this.facade.vm$;
   protected readonly columns = this.facade.columns;
   protected readonly gridOptions = {
@@ -60,16 +64,50 @@ export class SavedWatchListComponent {
     effect(() => {
       const context = this.state()?.context;
       const id = typeof context?.['watchListId'] === 'string' ? context['watchListId'] : null;
+      const action = context?.['action'];
+      this.selectedWatchListId = id;
       this.facade.openWatchList(id);
+
+      if (action === 'create' && !this.createDialogOpened) {
+        this.createDialogOpened = true;
+        queueMicrotask(() => this.openCreateWatchList());
+      }
     });
   }
 
+  protected selectWatchList(id: string): void {
+    this.selectedWatchListId = id;
+    this.facade.openWatchList(id);
+  }
+
+  protected openCreateWatchList(): void {
+    this.dialog
+      .open(CreateWatchListDialogComponent, {
+        width: 'min(980px, 96vw)',
+        maxHeight: '92vh',
+        data: { mode: 'create' }
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (result?.action === 'saved' && result.configId) {
+          this.selectWatchList(result.configId);
+        }
+      });
+  }
+
   protected editWatchList(config: WatchListConfig): void {
-    this.dialog.open(CreateWatchListDialogComponent, {
-      width: 'min(980px, 96vw)',
-      maxHeight: '92vh',
-      data: { mode: 'edit', config }
-    });
+    this.dialog
+      .open(CreateWatchListDialogComponent, {
+        width: 'min(980px, 96vw)',
+        maxHeight: '92vh',
+        data: { mode: 'edit', config }
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (result?.action === 'saved' && result.configId) {
+          this.selectWatchList(result.configId);
+        }
+      });
   }
 
   protected deleteWatchList(config: WatchListConfig): void {
@@ -78,7 +116,7 @@ export class SavedWatchListComponent {
     }
 
     this.facade.deleteWatchList(config.id);
-    this.workspace.openRoute('/app/pricing/watch-lists');
+    this.selectedWatchListId = null;
   }
 
   protected handleContextAction(
@@ -121,6 +159,17 @@ export class SavedWatchListComponent {
   }
 
   captureState() {
-    return this.state();
+    const state = this.state();
+    return {
+      ...(state ?? { title: 'Watchlist', route: '/app/pricing/watch-lists' }),
+      title: 'Watchlist',
+      route: '/app/pricing/watch-lists',
+      section: 'pricing',
+      screen: 'watchlists',
+      context: {
+        ...(state?.context ?? {}),
+        watchListId: this.selectedWatchListId
+      }
+    };
   }
 }

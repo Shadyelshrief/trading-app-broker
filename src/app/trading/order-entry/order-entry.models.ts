@@ -7,9 +7,16 @@ import type {
   OrderEntryForm,
   OrderLookups,
   PortfolioOption,
+  PreTradeSnapshot,
   SymbolOption,
   SymbolOrderOptions
 } from '../services/order.models';
+
+export interface PreTradeSnapshotState {
+  snapshot: PreTradeSnapshot | null;
+  loading: boolean;
+  error?: string;
+}
 
 export interface OrderEntryViewModel {
   clientOptions: readonly ClientOption[];
@@ -32,6 +39,8 @@ export interface OrderConfirmationData {
   actionLabel: string;
   order: OrderEntryForm;
   fees: number;
+  commission?: number;
+  vat?: number;
   orderAmount: number;
   expiresOn: string;
   portfolioLabel: string;

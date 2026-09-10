@@ -597,6 +597,50 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CorrelationResponse' }
 
+  /clients/{clientId}/orders/pre-trade:
+    get:
+      summary: Get Client Pre-Trade Snapshot
+      description: Retrieves the exact real-time purchasing power and share availability for a specific client's asset prior to order execution. Essential for client-side pre-trade validation, specifically accommodating margin and short-margin concentration calculations.
+      tags: [ Broker Client Operations ]
+      security:
+        - BearerAuth: [ ]
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          description: The UUID of the target client placing the order.
+          schema:
+            type: string
+            format: uuid
+        - name: portfolioId
+          in: query
+          required: true
+          description: The UUID of the portfolio managing the asset.
+          schema:
+            type: string
+            format: uuid
+        - name: walletId
+          in: query
+          required: true
+          description: The UUID of the wallet funding the transaction.
+          schema:
+            type: string
+            format: uuid
+        - name: assetId
+          in: query
+          required: true
+          description: The UUID of the asset being traded.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Snapshot retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreTradeSnapshotResponse'
+
   /clients/{clientId}/orders/calculate:
     post:
       summary: Order Calculator for Client
@@ -971,17 +1015,22 @@ components:
 
     ClientPositionResponse:
       type: object
+      additionalProperties:
+        $ref: '#/components/schemas/PositionGroupDto'
+
+    PositionGroupDto:
+      type: object
       properties:
-        holdings:
-          type: array
-          items:
-            $ref: '#/components/schemas/HoldingPositionDto'
+        summary:
+          $ref: '#/components/schemas/PositionSummaryDto'
         wallets:
           type: array
           items:
             $ref: '#/components/schemas/WalletPositionDto'
-        summary:
-          $ref: '#/components/schemas/PositionSummaryDto'
+        holdings:
+          type: array
+          items:
+            $ref: '#/components/schemas/HoldingPositionDto'
 
     ClientPositionResponseWrapper:
       allOf:
@@ -1071,6 +1120,31 @@ components:
         timeInForce: { type: string, enum: [ DAY, GTC, IOC, FOK ] }
         quantity: { type: integer, format: int64 }
         price: { type: number, format: double, nullable: true }
+
+    PreTradeSnapshotDto:
+      type: object
+      required: [ purchasingPower, availableQuantity, pendingBuyQuantity, pendingSellQuantity, unsettledBuyQuantity, unsettledSellQuantity, pendingBuyAmount, isMargin ]
+      properties:
+        purchasingPower: { type: number, format: double }
+        availableQuantity: { type: number, format: double }
+        pendingBuyQuantity: { type: number, format: double }
+        pendingSellQuantity: { type: number, format: double }
+        unsettledBuyQuantity: { type: number, format: double }
+        unsettledSellQuantity: { type: number, format: double }
+        pendingBuyAmount: { type: number, format: double, description: "Total cash currently locked in unexecuted buy orders" }
+        isMargin: { type: boolean }
+        marginableValue: { type: number, format: double, nullable: true }
+        coverRatio: { type: number, format: double, nullable: true }
+        facilityLimit: { type: number, format: double, nullable: true }
+
+    PreTradeSnapshotResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseApiResponse'
+        - type: object
+          properties:
+            body:
+              $ref: '#/components/schemas/PreTradeSnapshotDto'
+
     MarketSessionDto:
       type: object
       properties:
@@ -1137,6 +1211,13 @@ components:
         price: { type: number, format: double, nullable: true }
         executedQuantity: { type: number, format: double }
         createdAt: { type: string, format: date-time }
+        clientName: { type: string }
+        clientFriendlyId: { type: integer }
+        portfolioFriendlyId: { type: string }
+        brokerName: { type: string, nullable: true, description: "The username of the broker who created the order, or System API if automated" }
+        marketCode: { type: string, example: "ADX" }
+        exchangeOrderId: { type: string, nullable: true, description: "The official order number assigned by the specific market exchange" }
+        currencyCode: { type: string, example: "AED" }
 
     CorrelationResponse:
       allOf:

@@ -1,5 +1,5 @@
 import { AsyncPipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, HostListener, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -8,17 +8,18 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { debounceTime, take } from 'rxjs';
+import { debounceTime, take, takeUntil } from 'rxjs';
 
 import { OrderConfirmationDialogComponent } from '../order-confirmation/order-confirmation-dialog.component';
+import { AssetAutocompleteComponent } from '../../shared/components';
 import { formatClientDisplay } from '../../shared/utils/client-display.util';
 import { MarketDepthLevel } from '../../shared/utils/market-depth.mapper';
 import type { ClientOption, OrderEntryForm, OrderSide, OrderType, SymbolOption } from '../services/order.models';
-import { calculateOrderAmount, mapTakeHitType, resolveDisclosedVolume } from './order-entry.mapper';
+import { calculateOrderAmount, mapTakeHitType, resolveDisclosedVolume, resolveExpiryDateState } from './order-entry.mapper';
 import { OrderEntryMarketDepthComponent } from './order-entry-market-depth.component';
 import type { OrderConfirmationData, OrderEntryViewModel } from './order-entry.models';
 import { OrderEntryFacade } from './order-entry.facade';
-import { orderEntryValidator, pricePrecisionValidator } from './order-entry.validators';
+import { expiryAfterDateValidator, orderEntryValidator, pricePrecisionValidator } from './order-entry.validators';
 
 @Component({
   selector: 'app-order-entry',
@@ -33,6 +34,7 @@ import { orderEntryValidator, pricePrecisionValidator } from './order-entry.vali
     MatInputModule,
     MatSelectModule,
     ReactiveFormsModule,
+    AssetAutocompleteComponent,
     OrderEntryMarketDepthComponent
   ],
   templateUrl: './order-entry.component.html',
@@ -40,13 +42,15 @@ import { orderEntryValidator, pricePrecisionValidator } from './order-entry.vali
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [OrderEntryFacade]
 })
-export class OrderEntryComponent {
+export class OrderEntryComponent implements OnInit {
   readonly state = input<{ title: string; route: string; section?: string; screen?: string; context?: Record<string, unknown> }>();
 
   protected readonly facade = inject(OrderEntryFacade);
   private readonly fb = inject(FormBuilder);
   private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly vm$ = this.facade.vm$;
+  protected readonly preTrade$ = this.facade.preTrade$;
   protected readonly today = new Date().toISOString().slice(0, 10);
   protected readonly sideOptions: readonly { label: string; value: OrderSide }[] = [
     { label: 'Buy', value: 'BUY' },
@@ -100,6 +104,9 @@ export class OrderEntryComponent {
   protected readonly symbolSearch = this.fb.nonNullable.control<string | SymbolOption>('');
 
   constructor() {
+    this.form.controls.cashAccountId.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
+      this.facade.selectCashAccount(value);
+    });
     this.clientSearch.valueChanges.pipe(debounceTime(160), takeUntilDestroyed()).subscribe((value) => {
       if (typeof value === 'string') {
         this.facade.updateClientQuery(value);
@@ -124,6 +131,10 @@ export class OrderEntryComponent {
     this.symbolSearch.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
       if (typeof value === 'string') {
         this.facade.updateSymbolQuery(value);
+        if (!value.trim()) {
+          this.form.patchValue({ symbolId: '', sessionId: '' });
+          this.facade.selectSymbol(null);
+        }
       }
     });
     this.facade.symbolOrderOptions$.pipe(takeUntilDestroyed()).subscribe((options) => {
@@ -138,8 +149,17 @@ export class OrderEntryComponent {
     });
     this.form.controls.orderType.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.syncEnabledFields());
     this.form.controls.fillTerm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.syncEnabledFields());
+    this.form.controls.goodTill.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.syncExpiryDate(true));
     this.form.controls.orderSide.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.syncOrderTypeBySide());
     this.syncEnabledFields();
+    this.syncExpiryDate();
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.syncTradeAmount();
+      this.facade.clearResult();
+    });
+  }
+
+  ngOnInit(): void {
     this.prefillFromState();
   }
 
@@ -151,10 +171,6 @@ export class OrderEntryComponent {
 
   protected displayClient(value: string | ClientOption | null): string {
     return formatClientDisplay(value);
-  }
-
-  protected displaySymbol(value: string | SymbolOption | null): string {
-    return !value ? '' : typeof value === 'string' ? value : `${value.symbolId} - ${value.symbolName}`;
   }
 
   protected selectClient(client: ClientOption): void {
@@ -188,23 +204,20 @@ export class OrderEntryComponent {
       this.form.markAllAsTouched();
       return;
     }
-    this.facade.calculateTakeHitOrder(this.currentOrder()).subscribe((calculation) => {
+    const order = this.currentOrder();
+    this.facade.calculateTakeHitOrder(order).pipe(
+      takeUntil(this.form.valueChanges),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe((calculation) => {
       if (calculation) {
         this.form.patchValue({
           quantity: calculation.quantity,
           orderPrice: calculation.orderPrice,
           tradeAmount: calculation.tradeAmount
-        });
+        }, { emitEvent: false });
+        this.syncTradeAmount();
       }
     });
-  }
-
-  protected simulate(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-    this.facade.simulate(this.currentOrder()).subscribe();
   }
 
   protected confirmPlace(vm: OrderEntryViewModel): void {
@@ -219,6 +232,8 @@ export class OrderEntryComponent {
       actionLabel: order.orderSide === 'BUY' ? 'Buy' : 'Sell',
       order,
       fees: vm.calculation?.fees ?? 0,
+      commission: vm.calculation?.commission ?? 0,
+      vat: vm.calculation?.vat ?? 0,
       orderAmount: vm.calculation?.orderAmount ?? calculateOrderAmount(order),
       expiresOn: order.expiryDate ?? '',
       portfolioLabel: vm.portfolioOptions.find((portfolio) => portfolio.portfolioId === order.portfolioId)?.portfolioName ?? order.portfolioId,
@@ -308,6 +323,7 @@ export class OrderEntryComponent {
     if (orderType === 'MARKET') {
       this.form.controls.orderPrice.disable({ emitEvent: false });
       this.form.controls.tradeAmount.disable({ emitEvent: false });
+      this.form.patchValue({ orderPrice: undefined, tradeAmount: undefined }, { emitEvent: false });
     } else if (orderType === 'LIMIT') {
       this.form.controls.orderPrice.enable({ emitEvent: false });
       this.form.controls.tradeAmount.disable({ emitEvent: false });
@@ -322,6 +338,31 @@ export class OrderEntryComponent {
       this.form.controls.minQuantity.disable({ emitEvent: false });
       this.form.controls.minQuantity.setValue(undefined, { emitEvent: false });
     }
+  }
+
+  private syncTradeAmount(): void {
+    const order = this.form.getRawValue();
+    // Take/Hit retain their existing amount-based input; limit orders derive the amount.
+    if (order.orderType !== 'LIMIT') return;
+    const amount = order.quantity != null && order.orderPrice != null &&
+      Number.isFinite(order.quantity) && Number.isFinite(order.orderPrice)
+      ? calculateOrderAmount(order) : undefined;
+    this.form.controls.tradeAmount.setValue(amount, { emitEvent: false });
+  }
+
+  private syncExpiryDate(fromSelection = false): void {
+    const control = this.form.controls.expiryDate;
+    const currentValue = fromSelection && control.disabled ? '' : control.value;
+    const state = resolveExpiryDateState(this.form.controls.goodTill.value, currentValue, this.today);
+
+    control.setValidators(state.enabled ? [Validators.required, expiryAfterDateValidator(() => this.today)] : []);
+    control.setValue(state.value, { emitEvent: false });
+    if (state.enabled) {
+      control.enable({ emitEvent: false });
+    } else {
+      control.disable({ emitEvent: false });
+    }
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   private syncOrderTypeBySide(): void {
@@ -353,6 +394,15 @@ export class OrderEntryComponent {
       sessionId: typeof order['sessionId'] === 'string' ? order['sessionId'] : '',
       orderSide: side === 'sell' ? 'SELL' : 'BUY'
     });
+
+    const goodTill = this.goodTillOptions.find((option) => option.value === order['goodTill'])?.value;
+    if (goodTill) {
+      this.form.patchValue({
+        goodTill,
+        expiryDate: typeof order['expiryDate'] === 'string' ? order['expiryDate'] : ''
+      }, { emitEvent: false });
+      this.syncExpiryDate();
+    }
   }
 
   captureState() {

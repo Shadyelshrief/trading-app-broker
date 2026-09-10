@@ -58,8 +58,12 @@
       </div>
 
       <footer class="price-spectrum-book__footer">
-        <span>T.Bids {{ totalBidQuantity() | number: '1.0-0' }} ({{ totalBidOrders() }})</span>
-        <span>T.Offers {{ totalOfferQuantity() | number: '1.0-0' }} ({{ totalOfferOrders() }})</span>
+        <span class="price-spectrum-book__total price-spectrum-book__total--bid">
+          T.Bids {{ totalBidQuantity() | number: '1.0-0' }} ({{ totalBidOrders() }})
+        </span>
+        <span class="price-spectrum-book__total price-spectrum-book__total--offer">
+          T.Offers {{ totalOfferQuantity() | number: '1.0-0' }} ({{ totalOfferOrders() }})
+        </span>
       </footer>
     </div>
   }

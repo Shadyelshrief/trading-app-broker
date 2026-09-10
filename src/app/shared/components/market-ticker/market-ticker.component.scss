@@ -34,7 +34,9 @@
 .market-ticker__track {
   display: inline-flex;
   min-width: max-content;
-  animation: market-ticker-scroll var(--market-ticker-duration) linear infinite;
+  animation-duration: var(--market-ticker-duration);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
   animation-play-state: var(--market-ticker-animation-state);
   backface-visibility: hidden;
   transform: translate3d(var(--market-ticker-direction-start), 0, 0);
@@ -128,7 +130,17 @@
   color: var(--text-secondary);
 }
 
-@keyframes market-ticker-scroll {
+@keyframes market-ticker-scroll-a {
+  from {
+    transform: translate3d(var(--market-ticker-direction-start), 0, 0);
+  }
+
+  to {
+    transform: translate3d(var(--market-ticker-direction-end), 0, 0);
+  }
+}
+
+@keyframes market-ticker-scroll-b {
   from {
     transform: translate3d(var(--market-ticker-direction-start), 0, 0);
   }

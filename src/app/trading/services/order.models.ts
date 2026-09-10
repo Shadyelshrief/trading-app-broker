@@ -87,6 +87,20 @@ export interface OrderEntryForm {
 
 export type OrderRequest = OrderEntryForm;
 
+export interface PreTradeSnapshot {
+  purchasingPower: number;
+  availableQuantity: number;
+  pendingBuyQuantity: number;
+  pendingSellQuantity: number;
+  unsettledBuyQuantity: number;
+  unsettledSellQuantity: number;
+  pendingBuyAmount: number;
+  isMargin: boolean;
+  marginableValue?: number | null;
+  coverRatio?: number | null;
+  facilityLimit?: number | null;
+}
+
 export interface CalculateRequest {
   symbolId: string;
   market: string;
@@ -98,6 +112,8 @@ export interface OrderCalculationResult {
   quantity: number;
   orderPrice: number;
   tradeAmount: number;
+  commission: number;
+  vat: number;
   fees: number;
   orderAmount: number;
 }
@@ -124,6 +140,7 @@ export interface OrderSearchRequest {
 }
 
 export interface OrderMonitoringRow {
+  orderId: string;
   orderNumber: string;
   clientId: string;
   clientFriendlyId: string;
@@ -137,6 +154,9 @@ export interface OrderMonitoringRow {
   symbolShortName: string;
   symbolName: string;
   market?: string;
+  marketName: string;
+  brokerName: string;
+  marketOrderNumber: string;
   price: number | string;
   currency: string;
   quantity: number;
@@ -158,7 +178,6 @@ export interface OrderModificationRequest {
   fillTerm: string;
   minQuantity?: number;
   disclosedVolume?: number;
-  password?: string;
 }
 
 export interface OrderActionRequest {

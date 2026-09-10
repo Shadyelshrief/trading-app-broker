@@ -97,6 +97,7 @@ export interface WatchListRow {
 }
 
 export interface SavedWatchListViewModel {
+  watchLists: WatchListConfig[];
   config: WatchListConfig | null;
   rows: WatchListRow[];
   loading: boolean;

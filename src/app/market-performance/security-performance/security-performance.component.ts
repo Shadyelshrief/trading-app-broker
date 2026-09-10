@@ -2,15 +2,14 @@ import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { take } from 'rxjs';
 
+import { AssetAutocompleteComponent } from '../../shared/components';
 import { MarketChartComponent } from '../../shared/components/market-chart/market-chart.component';
 import { MarketGridComponent } from '../../shared/components/market-grid/market-grid.component';
 import type { MarketChartTimeframe } from '../../shared/models/market-chart.model';
@@ -27,13 +26,12 @@ import type { SecurityPerformanceViewModel } from './security-performance.models
   standalone: true,
   imports: [
     AsyncPipe,
-    MatAutocompleteModule,
     MatButtonModule,
     MatCheckboxModule,
     MatDialogModule,
     MatFormFieldModule,
-    MatInputModule,
     MatSelectModule,
+    AssetAutocompleteComponent,
     MarketChartComponent,
     MarketGridComponent,
     ReactiveFormsModule
@@ -76,11 +74,14 @@ export class SecurityPerformanceComponent {
   constructor() {
     this.securityQueryControl.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe((query) =>
+      .subscribe((query) => {
         this.facade.updateSecurityQuery(
           typeof query === 'string' ? query : `${query.symbolId} ${query.symbolName}`
-        )
-      );
+        );
+        if (typeof query === 'string' && !query.trim()) {
+          this.facade.selectSecurity('');
+        }
+      });
 
     this.comparisonControl.valueChanges
       .pipe(takeUntilDestroyed())

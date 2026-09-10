@@ -1,9 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import {
   BehaviorSubject,
+  bufferTime,
   catchError,
   combineLatest,
   distinctUntilChanged,
+  filter,
   map,
   merge,
   of,
@@ -17,7 +19,11 @@ import {
 import { MarketDataService, WebSocketState } from '../../core/market-data';
 import { ReferenceDataLookupsService } from '../../shared/lookups/reference-data-lookups.service';
 import { MarketGridSettings } from '../../shared/models/market-grid.model';
-import { mapAssetsToSharedSymbolOptions } from '../../shared/utils/symbol-reference.util';
+import {
+  getSharedSymbolOptions,
+  mapAssetsToSharedSymbolOptions,
+  SharedSymbolOption
+} from '../../shared/utils/symbol-reference.util';
 import { createTimeSalesColumns } from './time-sales.columns';
 import { TIME_SALES_MARKET_OPTIONS } from './time-sales.filters';
 import {
@@ -68,7 +74,9 @@ interface TradeStreamState {
 interface SubscriptionUniverse {
   market: TimeSalesMarketFilter;
   allSymbols: boolean;
-  symbolKey: string | null;
+  symbol: SymbolOption | null;
+  symbols: readonly SymbolOption[];
+  key: string;
 }
 
 @Injectable()
@@ -78,6 +86,14 @@ export class TimeSalesFacade {
   private readonly filtersSubject = new BehaviorSubject<TimeSalesFilters>(DEFAULT_FILTERS);
   private readonly settingsSubject = new BehaviorSubject<MarketGridSettings>(this.readStoredSettings());
   private readonly symbolLookup = new Map<string, SymbolOption>();
+  private readonly allSymbolOptions$ = this.reference.getAllAssets().pipe(
+    map((assets) => mapAssetsToSharedSymbolOptions(assets).map(toTimeSalesSymbolOption)),
+    map((options) =>
+      options.length > 0 ? options : getSharedSymbolOptions().map(toTimeSalesSymbolOption)
+    ),
+    tap((options) => this.cacheSymbols(options, true)),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
   private readonly symbolOptions$ = this.filtersSubject.pipe(
     map((filters) => ({ market: filters.market, query: filters.symbolQuery })),
     distinctUntilChanged(
@@ -86,21 +102,8 @@ export class TimeSalesFacade {
     switchMap(({ market, query }) =>
       this.reference.searchAssets(query, market === 'all' ? undefined : market)
     ),
-    map((assets) =>
-      mapAssetsToSharedSymbolOptions(assets).map((symbol) => ({
-        symbolId: symbol.symbolId,
-        symbolName: symbol.symbolName,
-        marketShortName: symbol.market,
-        marketName: marketNameFor(symbol.market),
-        currency: symbol.currency
-      }))
-    ),
-    tap((options) => {
-      this.symbolLookup.clear();
-      for (const option of options) {
-        this.symbolLookup.set(`${option.marketShortName.toLowerCase()}:${option.symbolId}`, option);
-      }
-    }),
+    map((assets) => mapAssetsToSharedSymbolOptions(assets).map(toTimeSalesSymbolOption)),
+    tap((options) => this.cacheSymbols(options)),
     startWith([] as SymbolOption[]),
     shareReplay({ bufferSize: 1, refCount: true })
   );
@@ -115,26 +118,37 @@ export class TimeSalesFacade {
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
-  private readonly tradeStreamState$ = this.filters$.pipe(
+  private readonly tradeStreamState$ = combineLatest([this.filters$, this.allSymbolOptions$]).pipe(
     map(
-      (filters): SubscriptionUniverse => ({
-        market: filters.market,
-        allSymbols: filters.allSymbols,
-        symbolKey: filters.symbol
-          ? `${filters.symbol.marketShortName === 'TADAWUL' ? 'tadawul' : filters.symbol.marketShortName.toLowerCase()}:${filters.symbol.symbolId}`
-          : null
-      })
+      ([filters, allSymbols]): SubscriptionUniverse => {
+        const symbols = filters.allSymbols
+          ? allSymbols.filter((symbol) => isSymbolCompatibleWithMarket(symbol, filters.market))
+          : filters.symbol
+            ? [filters.symbol]
+            : [];
+
+        return {
+          market: filters.market,
+          allSymbols: filters.allSymbols,
+          symbol: filters.symbol,
+          symbols,
+          key: symbols.map((symbol) => `${symbol.marketShortName}:${symbol.symbolId}`).join('|')
+        };
+      }
     ),
     distinctUntilChanged(
       (left, right) =>
         left.market === right.market &&
         left.allSymbols === right.allSymbols &&
-        left.symbolKey === right.symbolKey
+        left.key === right.key
     ),
     switchMap((universe) => {
-      const symbol =
-        universe.symbolKey !== null ? this.symbolLookup.get(universe.symbolKey) ?? null : null;
-      const topics = buildTimeSalesTopics(universe.market, universe.allSymbols, symbol);
+      const topics = buildTimeSalesTopics(
+        universe.market,
+        universe.allSymbols,
+        universe.symbol,
+        universe.symbols
+      );
 
       if (topics.length === 0) {
         return of<TradeStreamState>({
@@ -149,9 +163,12 @@ export class TimeSalesFacade {
           this.marketData.observe<unknown>(topic).pipe(map((payload) => ({ topic, payload })))
         )
       ).pipe(
-        scan<{ topic: string; payload: unknown }, TradeStreamState>(
-          (state, message) => {
-            const incomingRows = mapTradeMessageToTimeSalesRows(message.payload, message.topic, this.symbolLookup);
+        map((message) => mapTradeMessageToTimeSalesRows(message.payload, message.topic, this.symbolLookup)),
+        bufferTime(100),
+        filter((batches) => batches.length > 0),
+        scan<TimeSalesRow[][], TradeStreamState>(
+          (state, batches) => {
+            const incomingRows = batches.reverse().flat();
             const lastUpdated = incomingRows[0]?.receivedAt ?? state.lastUpdated;
 
             return {
@@ -272,6 +289,16 @@ export class TimeSalesFacade {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
   }
 
+  private cacheSymbols(options: readonly SymbolOption[], clear = false): void {
+    if (clear) {
+      this.symbolLookup.clear();
+    }
+
+    for (const option of options) {
+      this.symbolLookup.set(`${option.marketShortName.toLowerCase()}:${option.symbolId}`, option);
+    }
+  }
+
   private readStoredSettings(): MarketGridSettings {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
 
@@ -285,6 +312,16 @@ export class TimeSalesFacade {
       return DEFAULT_SETTINGS;
     }
   }
+}
+
+function toTimeSalesSymbolOption(symbol: SharedSymbolOption): SymbolOption {
+  return {
+    symbolId: symbol.symbolId,
+    symbolName: symbol.symbolName,
+    marketShortName: symbol.market,
+    marketName: marketNameFor(symbol.market),
+    currency: symbol.currency
+  };
 }
 
 function isSymbolCompatibleWithMarket(symbol: SymbolOption, market: TimeSalesMarketFilter): boolean {

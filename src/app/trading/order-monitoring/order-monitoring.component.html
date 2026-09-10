@@ -32,15 +32,11 @@
         (valueChange)="filters.controls.market.setValue($event)"
       />
 
-      <mat-form-field appearance="outline">
-        <mat-label>Symbol</mat-label>
-        <input matInput type="text" formControlName="symbol" [matAutocomplete]="symbolAutocomplete" />
-        <mat-autocomplete #symbolAutocomplete="matAutocomplete" [displayWith]="displaySymbol" (optionSelected)="selectSymbol($event.option.value)">
-          @for (symbol of vm.symbolOptions; track symbol.symbolId + symbol.market) {
-            <mat-option [value]="symbol">{{ symbol.symbolId }} · {{ symbol.symbolName }}</mat-option>
-          }
-        </mat-autocomplete>
-      </mat-form-field>
+      <app-asset-autocomplete
+        [control]="filters.controls.symbol"
+        [options]="vm.symbolOptions"
+        (assetSelected)="selectSymbol($event)"
+      />
 
       <mat-form-field appearance="outline">
         <mat-label>Type</mat-label>
@@ -100,23 +96,6 @@
         <button mat-stroked-button type="button" [disabled]="!selectedRow() || actionBusy()" (click)="openDetails(selectedRow()!)">
           Transaction Details
         </button>
-        <button
-          mat-stroked-button
-          type="button"
-          [disabled]="!selectedRow() || actionBusy() || !facade.permissions.canModify(selectedRow()!.status)"
-          (click)="openModify(selectedRow()!)"
-        >
-          Modify
-        </button>
-        <button
-          mat-stroked-button
-          type="button"
-          class="order-monitoring__cancel-action"
-          [disabled]="!selectedRow() || actionBusy() || !facade.permissions.canCancel(selectedRow()!.status)"
-          (click)="confirmCancel(selectedRow()!)"
-        >
-          Cancel Order
-        </button>
       </div>
       <p>Last update: {{ vm.lastUpdated ? (vm.lastUpdated | date: 'HH:mm:ss') : '--' }}</p>
       @if (actionFeedback(); as feedback) {
@@ -142,6 +121,7 @@
       [settings]="vm.settings"
       [productDetailsOnSymbolClick]="true"
       (rowClicked)="selectRow($event)"
+      (cellClicked)="handleCellClick($event)"
       (rowDoubleClicked)="openDetails($event)"
       (priceQuote)="openProductDetails($event)"
       (contextAction)="handleContextAction($event)"

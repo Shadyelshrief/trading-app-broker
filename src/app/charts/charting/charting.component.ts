@@ -2,7 +2,6 @@ import { AsyncPipe, CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,6 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
+import { AssetAutocompleteComponent } from '../../shared/components';
 import { MarketChartComponent } from '../../shared/components/market-chart/market-chart.component';
 import type { MarketChartIndicator, MarketChartTimeframe, MarketChartType } from '../../shared/models/market-chart.model';
 import { ChartComparisonPanelComponent } from '../comparison/chart-comparison-panel.component';
@@ -18,11 +18,7 @@ import { DrawingOverlayComponent } from '../line-studies/drawing-overlay.compone
 import type { ChartDrawing } from '../line-studies/drawing.models';
 import { LineStudiesToolbarComponent } from '../line-studies/line-studies-toolbar.component';
 import { IndicatorConfigDialogComponent } from '../technical-indicators/indicator-config-dialog.component';
-import {
-  displayChartInstrument,
-  mapTimePeriodToShared,
-  normalizeChartType
-} from './charting.mapper';
+import { mapTimePeriodToShared, normalizeChartType } from './charting.mapper';
 import { ChartingFacade } from './charting.facade';
 import type {
   ChartInstrument,
@@ -41,13 +37,13 @@ import type {
     AsyncPipe,
     CommonModule,
     ReactiveFormsModule,
-    MatAutocompleteModule,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
+    AssetAutocompleteComponent,
     MarketChartComponent,
     ChartComparisonPanelComponent,
     LineStudiesToolbarComponent,
@@ -73,14 +69,15 @@ export class ChartingComponent {
   protected readonly drawings = signal<readonly ChartDrawing[]>([]);
   protected readonly timePeriods: ChartTimePeriod[] = ['INTRADAY', '1D', '1W', '1M', '3M', '6M', '1Y', 'CUSTOM'];
   protected readonly chartTypes: ChartRenderType[] = ['LINE', 'CANDLESTICK', 'AREA', 'BAR'];
-  protected readonly displayInstrument = displayChartInstrument;
-
   constructor() {
     this.instrumentControl.valueChanges
       .pipe(debounceTime(150), takeUntilDestroyed())
       .subscribe((value) => {
         if (typeof value === 'string') {
           this.facade.updateInstrumentQuery(value);
+          if (!value.trim()) {
+            this.facade.clearInstrument();
+          }
         }
       });
 

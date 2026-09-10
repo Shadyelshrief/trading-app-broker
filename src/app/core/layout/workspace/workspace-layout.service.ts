@@ -51,11 +51,9 @@ import { PricingTickerComponent } from '../../../tickers/pricing-ticker/pricing-
 import { TradingTickerComponent } from '../../../tickers/trading-ticker/trading-ticker.component';
 import { ExecutionTickerComponent } from '../../../trading/execution-ticker/execution-ticker.component';
 import { SavedWatchListComponent } from '../../../watchlists/saved-watch-list/saved-watch-list.component';
-import { WatchlistsPageComponent } from '../../../watchlists/pages/watchlists-page.component';
 import { ReferenceDataLookupsService } from '../../../shared/lookups/reference-data-lookups.service';
 import { DashboardWidgetComponent } from '../widgets/dashboard-widget.component';
 import { HeaderMarketStatusComponent } from '../trading-header/header-market-status.component';
-import { HeaderMarketStatusFacade } from '../trading-header/header-market-status.facade';
 import { PlaceholderWidgetComponent } from '../widgets/placeholder-widget.component';
 import { ShellLayoutService } from '../shell-layout.service';
 import {
@@ -65,10 +63,12 @@ import {
 import { CrossWindowWorkspaceService } from './cross-window-workspace.service';
 import { applyWorkspaceLanguage } from './workspace-language.util';
 import { WorkspaceManagerService } from './workspace-manager.service';
-import { SavedWorkspacePopout } from './workspace.models';
+import { SavedWorkspacePopout, WorkspaceMarketStatus } from './workspace.models';
+import { MARKET_STATUS_ROUTE, restoreWorkspaceMarketStatuses } from './workspace-market-status.util';
 import { WorkspacePopoutService } from './workspace-popout.service';
 import { calculateWorkspacePopoutBounds, prepareWorkspacePopoutConfig } from './workspace-popout.util';
-import { calculateWorkspaceMinimumItemSize } from './workspace-sizing.util';
+import { calculateWorkspaceCanvasSize, calculateWorkspaceMinimumItemSize } from './workspace-sizing.util';
+import { resolveWorkspacePanelTitle } from './workspace-panel-title.util';
 import { WorkspaceSaveDialogComponent } from './workspace-save-dialog.component';
 
 type WorkspacePanelType =
@@ -200,12 +200,11 @@ const DEFAULT_WORKSPACE_PANELS = [
   createWorkspacePanel('full-market', 'Full Market', '/app/pricing/full-market'),
   createWorkspacePanel('market-indices', 'Market Indices', '/app/pricing/market-indices'),
   createWorkspacePanel('price-spectrum', 'Spectrum', '/app/pricing/price-spectrum'),
-  createWorkspacePanel('market-depth-by-order', 'Order Book', '/app/pricing/market-depth-by-order')
+  createWorkspacePanel('market-depth-by-order', 'Depth by Order', '/app/pricing/market-depth-by-order')
 ] satisfies WorkspacePanelDescriptor[];
 
 const WORKSPACE_GRID_COLUMNS = 2;
 const VISIBLE_WORKSPACE_ROWS = 2;
-const WORKSPACE_GRID_GAP = 8;
 
 @Injectable({ providedIn: 'root' })
 export class WorkspaceLayoutService {
@@ -215,7 +214,6 @@ export class WorkspaceLayoutService {
   private readonly popouts = inject(WorkspacePopoutService);
   private readonly crossWindow = inject(CrossWindowWorkspaceService);
   private readonly shellLayout = inject(ShellLayoutService);
-  private readonly marketContext = inject(HeaderMarketStatusFacade);
   private readonly referenceData = inject(ReferenceDataLookupsService);
   private readonly dialog = inject(MatDialog);
   private activeScreenDialog: MatDialogRef<ScreenDialogComponent> | null = null;
@@ -248,7 +246,7 @@ export class WorkspaceLayoutService {
     'client-search': ClientSearchComponent,
     'client-information': ClientInformationComponent,
     'price-quote': PriceQuoteComponent,
-    watchlists: WatchlistsPageComponent,
+    watchlists: SavedWatchListComponent,
     'saved-watch-list': SavedWatchListComponent,
     charts: MarketChartsPageComponent,
     placeholder: PlaceholderWidgetComponent
@@ -269,6 +267,8 @@ export class WorkspaceLayoutService {
   private suppressNextSave = false;
   private ignoreLayoutChangesUntil = 0;
   private workspaceLoaded = false;
+  private workspacePreferencesLoaded = false;
+  private workspacePreferencesLoading = false;
   private isPopoutWindow = false;
 
   readonly loading = signal(false);
@@ -281,6 +281,7 @@ export class WorkspaceLayoutService {
   readonly pendingPopoutCount = this.manager.pendingPopoutCount;
   readonly blockedPopoutCount = this.manager.blockedPopoutCount;
   readonly status = signal<string | null>(null);
+  readonly marketStatuses = signal<WorkspaceMarketStatus[]>([]);
   readonly launcherPanels = DEFAULT_WORKSPACE_PANELS;
 
   constructor() {
@@ -366,6 +367,11 @@ export class WorkspaceLayoutService {
   }
 
   openRouteInNewWindow(route: string): void {
+    if (this.normalizeRoute(route) === MARKET_STATUS_ROUTE) {
+      this.addMarketStatus();
+      return;
+    }
+
     if (!this.layout || this.isPopoutWindow) {
       return;
     }
@@ -471,7 +477,7 @@ export class WorkspaceLayoutService {
   }
 
   registerDragSource(element: HTMLElement, panel: WorkspacePanelDescriptor): void {
-    if (this.isPopoutWindow) {
+    if (this.isPopoutWindow || panel.type === 'market-status') {
       return;
     }
 
@@ -552,6 +558,7 @@ export class WorkspaceLayoutService {
     this.manager.resetWorkspace();
     this.crossWindow.publish('WORKSPACE_RESET');
     this.selectedWorkspaceId.set(null);
+    this.marketStatuses.set([]);
     this.openPanels.clear();
     this.loadDefaultWorkspaceLayout();
     this.syncSize();
@@ -600,8 +607,8 @@ export class WorkspaceLayoutService {
 
     if (result.blocked > 0) {
       this.error.set(
-        `${result.blocked} of ${result.requested} workspace windows could not be opened. ` +
-        'Some workspace windows were blocked by your browser. Please allow popups for this application and retry.'
+        'No workspace windows were restored because the browser blocked one or more pop-ups. ' +
+        'Allow pop-ups for this application, then restore the workspace again.'
       );
       return;
     }
@@ -623,6 +630,24 @@ export class WorkspaceLayoutService {
     if (!this.loadingRemoteLayout && this.workspaceLoaded) {
       this.manager.markDirty();
     }
+  }
+
+  addMarketStatus(): void {
+    this.marketStatuses.update((rows) => [
+      ...rows,
+      { id: globalThis.crypto?.randomUUID?.() ?? `market-status-${Date.now()}-${Math.random().toString(36).slice(2)}`, market: 'adx', index: 'fadx15' }
+    ]);
+    this.manager.markDirty();
+  }
+
+  updateMarketStatus(id: string, selection: { market: string; index: string }): void {
+    this.marketStatuses.update((rows) => rows.map((row) => row.id === id ? { ...row, ...selection } : row));
+    this.manager.markDirty();
+  }
+
+  removeMarketStatus(id: string): void {
+    this.marketStatuses.update((rows) => rows.filter((row) => row.id !== id));
+    this.manager.markDirty();
   }
 
   closeAllPopouts(): void {
@@ -718,6 +743,7 @@ export class WorkspaceLayoutService {
       hostElement: container.element
     });
     const state = this.resolveState(itemConfig);
+    container.setTitle(state.title);
 
     componentRef.setInput('state', state);
     this.applicationRef.attachView(componentRef.hostView);
@@ -760,6 +786,11 @@ export class WorkspaceLayoutService {
   }
 
   private addPanelToLayout(panel: WorkspacePanelDescriptor): void {
+    if (panel.type === 'market-status') {
+      this.addMarketStatus();
+      return;
+    }
+
     if (!this.layout || this.openPanels.has(panel.state.route)) {
       return;
     }
@@ -816,7 +847,7 @@ export class WorkspaceLayoutService {
         constrainDragToContainer: true,
         blockedPopoutsThrowError: false,
         closePopoutsOnUnload: true,
-        showMaximiseIcon: false,
+        showMaximiseIcon: true,
         tabOverlapAllowance: 0,
         reorderOnTabMenuClick: true,
         popInOnClose: true
@@ -834,7 +865,7 @@ export class WorkspaceLayoutService {
         show: 'top',
         popout: 'Open in window',
         popin: 'Dock panel',
-        maximise: false,
+        maximise: 'Maximise',
         close: 'Close',
         minimise: 'Minimise',
         tabDropdown: 'More tabs'
@@ -878,6 +909,12 @@ export class WorkspaceLayoutService {
     this.loadCurrentLayout();
     this.syncSize();
 
+    if (this.workspacePreferencesLoaded || this.workspacePreferencesLoading) {
+      this.loading.set(false);
+      return;
+    }
+    this.workspacePreferencesLoading = true;
+
     const preferences$ = this.manager.loadWorkspace();
 
     preferences$
@@ -889,6 +926,7 @@ export class WorkspaceLayoutService {
             return;
           }
 
+          this.workspacePreferencesLoaded = true;
           this.workspaces.set(preferences);
           const selected = this.pickDefaultWorkspace(preferences) ?? preferences[0];
 
@@ -906,7 +944,10 @@ export class WorkspaceLayoutService {
           this.error.set('Workspace preferences could not be loaded.');
           return EMPTY;
         }),
-        finalize(() => this.loading.set(false))
+        finalize(() => {
+          this.workspacePreferencesLoading = false;
+          this.loading.set(false);
+        })
       )
       .subscribe();
 
@@ -1008,8 +1049,6 @@ export class WorkspaceLayoutService {
 
           this.theme = this.shellLayout.theme() === 'light' ? 'LIGHT' : 'DARK';
 
-          const marketContext = this.marketContext.getCurrentContext();
-
           return this.manager.saveWorkspace({
             id: existingWorkspace?.id,
             name: workspaceName,
@@ -1018,8 +1057,7 @@ export class WorkspaceLayoutService {
             mainLayout,
             popouts,
             globalState: {
-              market: marketContext.market,
-              index: marketContext.index,
+              marketStatuses: this.marketStatuses(),
               theme: this.shellLayout.theme(),
               language: typeof document === 'undefined' ? languageId : document.documentElement.lang || languageId
             }
@@ -1083,7 +1121,7 @@ export class WorkspaceLayoutService {
       }
 
       this.applyLanguage(savedWorkspace.globalState.language ?? preference.languageId);
-      this.marketContext.restoreContext(savedWorkspace.globalState.market, savedWorkspace.globalState.index);
+      this.marketStatuses.set(restoreWorkspaceMarketStatuses(savedWorkspace.globalState));
       this.crossWindow.publish('LANGUAGE_CHANGED', savedWorkspace.globalState.language ?? preference.languageId);
       this.manager.restoreMainLayout(savedWorkspace, (layout) => {
         if (isLayoutConfig(layout)) {
@@ -1170,12 +1208,14 @@ export class WorkspaceLayoutService {
   }
 
   private createPanelConfig(panel: WorkspacePanelDescriptor): ComponentItemConfig {
+    const title = resolveWorkspacePanelTitle(panel.state.route, panel.state.title);
+
     return {
       type: 'component',
       componentType: panel.type,
-      title: panel.state.title,
+      title,
       isClosable: panel.state.route !== '/app',
-      componentState: panel.state
+      componentState: { ...panel.state, title }
     };
   }
 
@@ -1195,9 +1235,12 @@ export class WorkspaceLayoutService {
     if (rawState && typeof rawState === 'object' && !Array.isArray(rawState)) {
       const stateRecord = rawState as Record<string, unknown>;
 
+      const route = typeof stateRecord['route'] === 'string' ? stateRecord['route'] : '/app';
+      const fallbackTitle = typeof stateRecord['title'] === 'string' ? stateRecord['title'] : itemConfig.title ?? 'Workspace';
+
       return {
-        title: typeof stateRecord['title'] === 'string' ? stateRecord['title'] : itemConfig.title ?? 'Workspace',
-        route: typeof stateRecord['route'] === 'string' ? stateRecord['route'] : '/app',
+        title: resolveWorkspacePanelTitle(route, fallbackTitle),
+        route,
         section: typeof stateRecord['section'] === 'string' ? stateRecord['section'] : undefined,
         screen: typeof stateRecord['screen'] === 'string' ? stateRecord['screen'] : undefined,
         context:
@@ -1216,6 +1259,10 @@ export class WorkspaceLayoutService {
   private routeToPanel(route: string): WorkspacePanelDescriptor {
     const normalizedRoute = this.normalizeRoute(route);
     const routeWithoutRoot = normalizedRoute.replace(/^\/app\/?/, '');
+
+    if (normalizedRoute === MARKET_STATUS_ROUTE) {
+      return createWorkspacePanel('market-status', 'Market Status', normalizedRoute);
+    }
 
     if (!routeWithoutRoot) {
       return {
@@ -1461,7 +1508,7 @@ export class WorkspaceLayoutService {
       return {
         type: 'market-depth-by-order',
         state: {
-          title: 'Order Book',
+          title: 'Depth by Order',
           route: normalizedRoute
         }
       };
@@ -1506,8 +1553,10 @@ export class WorkspaceLayoutService {
       return {
         type: 'watchlists',
         state: {
-          title: 'Saved Watch Lists',
-          route: normalizedRoute
+          title: 'Watchlist',
+          route: normalizedRoute,
+          section: 'pricing',
+          screen: 'watchlists'
         }
       };
     }
@@ -1516,7 +1565,7 @@ export class WorkspaceLayoutService {
       return {
         type: 'watchlists',
         state: {
-          title: 'Create Watch List',
+          title: 'Watchlist',
           route: normalizedRoute,
           section: 'pricing',
           screen: 'create-watch-list',
@@ -1529,12 +1578,12 @@ export class WorkspaceLayoutService {
       const watchListId = routeWithoutRoot.split('/')[2] ?? '';
 
       return {
-        type: 'saved-watch-list',
+        type: 'watchlists',
         state: {
-          title: 'Saved Watch List',
-          route: normalizedRoute,
+          title: 'Watchlist',
+          route: '/app/pricing/watch-lists',
           section: 'pricing',
-          screen: 'saved-watch-list',
+          screen: 'watchlists',
           context: { watchListId }
         }
       };
@@ -1590,10 +1639,9 @@ export class WorkspaceLayoutService {
       const minSize = this.getMinimumItemSize(width);
       const saved = this.layout.saveLayout();
       const rowCount = Math.max(1, getWorkspaceGridSize(saved.root).rows);
-      const rowHeight = Math.max(minSize.height, Math.floor((height - WORKSPACE_GRID_GAP) / VISIBLE_WORKSPACE_ROWS));
-      const contentHeight = rowCount * rowHeight + Math.max(0, rowCount - 1) * WORKSPACE_GRID_GAP;
+      const canvasSize = calculateWorkspaceCanvasSize(width, height, rowCount);
 
-      this.layout.setSize(Math.max(width, minSize.width * WORKSPACE_GRID_COLUMNS), Math.max(height, contentHeight));
+      this.layout.setSize(Math.max(canvasSize.width, minSize.width * WORKSPACE_GRID_COLUMNS), canvasSize.height);
     }
   }
 

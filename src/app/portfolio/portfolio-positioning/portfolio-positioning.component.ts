@@ -4,7 +4,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -16,10 +15,10 @@ import { ProductDetailsDialogService } from '../../market/price-quote/product-de
 import { MarketGridComponent } from '../../shared/components/market-grid/market-grid.component';
 import type { MarketGridContextAction } from '../../shared/models/market-grid.model';
 import { formatClientDisplay } from '../../shared/utils/client-display.util';
-import { CashDetailsDialogComponent } from '../cash-details/cash-details-dialog.component';
+import { CashDetailsComponent } from '../cash-details/cash-details.component';
 import { createPortfolioPositioningColumns } from './portfolio-positioning.columns';
 import { PortfolioPositioningFacade } from './portfolio-positioning.facade';
-import type { ClientOption, PortfolioPositionRow, PortfolioPositioningViewModel } from './portfolio-positioning.models';
+import type { ClientOption, PortfolioPositionRow } from './portfolio-positioning.models';
 
 @Component({
   selector: 'app-portfolio-positioning',
@@ -30,10 +29,10 @@ import type { ClientOption, PortfolioPositionRow, PortfolioPositioningViewModel 
     DecimalPipe,
     MatAutocompleteModule,
     MatButtonModule,
-    MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    CashDetailsComponent,
     MarketGridComponent,
     ReactiveFormsModule
   ],
@@ -46,12 +45,12 @@ export class PortfolioPositioningComponent {
   readonly state = input<{ title: string; route: string; section?: string; screen?: string; context?: Record<string, unknown> }>();
 
   protected readonly facade = inject(PortfolioPositioningFacade);
-  private readonly dialog = inject(MatDialog);
   private readonly workspace = inject(WorkspaceLayoutService);
   private readonly productDetails = inject(ProductDetailsDialogService);
   protected readonly vm$ = this.facade.vm$;
   protected readonly columns = createPortfolioPositioningColumns();
   protected readonly clientControl = new FormControl<string | ClientOption>('', { nonNullable: true });
+  protected cashDetailsVisible = false;
   protected readonly gridOptions: GridOptions<PortfolioPositionRow> = {
     getRowId: (params) => `${params.data.exchange}:${params.data.symbolId}`,
     suppressScrollOnNewData: true
@@ -104,22 +103,8 @@ export class PortfolioPositioningComponent {
     });
   }
 
-  protected openCashDetails(vm: PortfolioPositioningViewModel): void {
-    if (!vm.selectedClient || !vm.selectedPortfolio || !vm.cashSummary) {
-      return;
-    }
-
-    this.dialog.open(CashDetailsDialogComponent, {
-      width: 'min(1260px, 96vw)',
-      maxWidth: '96vw',
-      data: {
-        clientId: vm.selectedClient.clientId,
-        portfolioId: vm.selectedPortfolio.portfolioId,
-        portfolioCurrency: vm.positionCurrency,
-        wallets: vm.wallets,
-        summary: vm.cashSummary
-      }
-    });
+  protected toggleCashDetails(): void {
+    this.cashDetailsVisible = !this.cashDetailsVisible;
   }
 
   protected handleContextAction(event: { actionId: string; row: PortfolioPositionRow | null }): void {

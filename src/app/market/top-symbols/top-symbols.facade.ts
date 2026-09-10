@@ -3,6 +3,8 @@ import {
   BehaviorSubject,
   catchError,
   combineLatest,
+  distinctUntilChanged,
+  forkJoin,
   map,
   of,
   shareReplay,
@@ -11,6 +13,7 @@ import {
 } from 'rxjs';
 
 import { MarketDataService, WebSocketState } from '../../core/market-data';
+import { ReferenceDataLookupsService } from '../../shared/lookups/reference-data-lookups.service';
 import { MarketGridSettings } from '../../shared/models/market-grid.model';
 import { createTopSymbolsColumns } from './top-symbols.columns';
 import {
@@ -21,6 +24,7 @@ import {
 import {
   buildTopSymbolsTickTopics,
   buildTopSymbolsReferenceLookup,
+  buildTopSymbolsReferenceRows,
   buildTopSymbolsTopic,
   mapConnectionState,
   mapTopSymbolsPayload,
@@ -52,9 +56,10 @@ const SETTINGS_STORAGE_KEY = 'top-symbols-settings-v1';
 @Injectable()
 export class TopSymbolsFacade {
   private readonly marketData = inject(MarketDataService);
+  private readonly referenceData = inject(ReferenceDataLookupsService);
   private readonly filtersSubject = new BehaviorSubject<TopSymbolsFilters>(DEFAULT_FILTERS);
   private readonly settingsSubject = new BehaviorSubject<MarketGridSettings>(this.readStoredSettings());
-  private readonly referenceLookup = buildTopSymbolsReferenceLookup();
+  private readonly columnsByView = new Map<TopSymbolsViewKey, ReturnType<typeof createTopSymbolsColumns>>();
 
   readonly filters$ = this.filtersSubject.asObservable();
   readonly settings$ = this.settingsSubject.asObservable();
@@ -64,47 +69,60 @@ export class TopSymbolsFacade {
     this.settings$,
     this.filters$.pipe(
       map((filters) => filters.market),
+      distinctUntilChanged(),
       switchMap((market) => {
         const exchanges = getSupportedTopSymbolExchanges(market);
-        const topics = exchanges.map((exchange) => buildTopSymbolsTopic(exchange));
-        const tickTopics = exchanges.flatMap((exchange) => buildTopSymbolsTickTopics(exchange));
+        const assets$ = exchanges.length > 0
+          ? forkJoin(exchanges.map((exchange) => this.referenceData.getAssetsByMarket(exchange)))
+          : of([]);
 
-        return combineLatest([
-          topics.length > 0
-            ? this.marketData.observeMany<unknown>(topics).pipe(
-                startWith({} as Record<string, unknown>),
-                catchError((error) =>
-                  of({
-                    __error: error instanceof Error ? error.message : 'Unable to load top symbols.'
-                  } as Record<string, unknown>)
-                )
-              )
-            : of({} as Record<string, unknown>),
-          tickTopics.length > 0
-            ? this.marketData.observeMany<unknown>(tickTopics).pipe(
-                startWith({} as Record<string, unknown>),
-                catchError(() => of({} as Record<string, unknown>))
-              )
-            : of({} as Record<string, unknown>),
-          this.marketData.getConnectionState().pipe(startWith(null as WebSocketState | null))
-        ]).pipe(
-          map(([payloads, tickPayloads, socketState]) => {
-            const primaryRows = topics.flatMap((topic) =>
-              mapTopSymbolsPayload(payloads[topic], extractExchange(topic), this.referenceLookup)
+        return assets$.pipe(
+          switchMap((assetGroups) => {
+            const assets = assetGroups.flat();
+            const referenceLookup = buildTopSymbolsReferenceLookup(assets);
+            const referenceRows = buildTopSymbolsReferenceRows(exchanges, assets);
+            const topics = exchanges.map((exchange) => buildTopSymbolsTopic(exchange));
+            const tickTopics = exchanges.flatMap((exchange) => buildTopSymbolsTickTopics(exchange, assets));
+
+            return combineLatest([
+              topics.length > 0
+                ? this.marketData.observeMany<unknown>(topics).pipe(
+                    startWith({} as Record<string, unknown>),
+                    catchError((error) =>
+                      of({
+                        __error: error instanceof Error ? error.message : 'Unable to load top symbols.'
+                      } as Record<string, unknown>)
+                    )
+                  )
+                : of({} as Record<string, unknown>),
+              tickTopics.length > 0
+                ? this.marketData.observeMany<unknown>(tickTopics).pipe(
+                    startWith({} as Record<string, unknown>),
+                    catchError(() => of({} as Record<string, unknown>))
+                  )
+                : of({} as Record<string, unknown>),
+              this.marketData.getConnectionState().pipe(startWith(null as WebSocketState | null))
+            ]).pipe(
+              map(([payloads, tickPayloads, socketState]) => {
+                const primaryRows = topics.flatMap((topic) =>
+                  mapTopSymbolsPayload(payloads[topic], extractExchange(topic), referenceLookup)
+                );
+                const fallbackRows = mapTopSymbolsTickPayloads(tickPayloads, referenceLookup);
+                const liveRows = mergeTopSymbolsRows(primaryRows, fallbackRows);
+                const mergedRows = mergeTopSymbolsRows(liveRows, referenceRows);
+
+                return {
+                  baseRows: mergedRows,
+                  loading: mergedRows.length === 0 && socketState?.status !== 'disconnected',
+                  error: typeof payloads['__error'] === 'string' ? payloads['__error'] : undefined,
+                  connectionState: mapConnectionState(socketState),
+                  lastUpdated: mergedRows.reduce<number | undefined>(
+                    (latest, row) => (!latest || row.updatedAt > latest ? row.updatedAt : latest),
+                    undefined
+                  )
+                };
+              })
             );
-            const fallbackRows = mapTopSymbolsTickPayloads(tickPayloads, this.referenceLookup);
-            const mergedRows = mergeTopSymbolsRows(primaryRows, fallbackRows);
-
-            return {
-              baseRows: mergedRows,
-              loading: mergedRows.length === 0 && socketState?.status !== 'disconnected',
-              error: typeof payloads['__error'] === 'string' ? payloads['__error'] : undefined,
-              connectionState: mapConnectionState(socketState),
-              lastUpdated: mergedRows.reduce<number | undefined>(
-                (latest, row) => (!latest || row.updatedAt > latest ? row.updatedAt : latest),
-                undefined
-              )
-            };
           })
         );
       }),
@@ -126,7 +144,12 @@ export class TopSymbolsFacade {
   );
 
   columns(selectedView: TopSymbolsViewKey) {
-    return createTopSymbolsColumns(selectedView);
+    let columns = this.columnsByView.get(selectedView);
+    if (!columns) {
+      columns = createTopSymbolsColumns(selectedView);
+      this.columnsByView.set(selectedView, columns);
+    }
+    return columns;
   }
 
   selectMarket(market: TopSymbolsFilters['market']): void {

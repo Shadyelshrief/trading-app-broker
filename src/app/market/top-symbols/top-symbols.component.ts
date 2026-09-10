@@ -210,7 +210,9 @@ export class TopSymbolsComponent implements OnInit {
     }
 
     this.currentNumberOfSymbols = count;
-    this.numberOfSymbolsControl.setValue(count, { emitEvent: false });
+    if (this.numberOfSymbolsControl.value !== count) {
+      this.numberOfSymbolsControl.setValue(count, { emitEvent: false });
+    }
     this.facade.selectNumberOfSymbols(count);
 
     if (publish) {

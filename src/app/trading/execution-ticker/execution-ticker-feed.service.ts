@@ -1,11 +1,12 @@
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, merge, of } from 'rxjs';
+import { EMPTY, Observable, merge } from 'rxjs';
 import { map, mergeMap } from 'rxjs/operators';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { MarketDataService } from '../../core/market-data';
+import { OrderService } from '../services/order.service';
 import { ExecutionTickerFeedConfig, ExecutionTickerRow } from './execution-ticker.models';
-import { mapExecutionPayloadToRows } from './execution-ticker.mapper';
+import { mapExecutionPayloadToRows, mapMonitoringRowToExecutionTickerRow } from './execution-ticker.mapper';
 
 const EXECUTION_CLIENTS_STORAGE_KEY = 'broker_execution_client_ids';
 const EXECUTION_TOPICS_STORAGE_KEY = 'broker_execution_topics';
@@ -14,9 +15,16 @@ const EXECUTION_TOPICS_STORAGE_KEY = 'broker_execution_topics';
 export class ExecutionTickerFeedService {
   private readonly marketData = inject(MarketDataService);
   private readonly auth = inject(AuthService);
+  private readonly orders = inject(OrderService);
 
   getExecutionsSinceLogin(): Observable<ExecutionTickerRow[]> {
-    return of([]);
+    return this.orders.searchOrders({}).pipe(
+      map((orders) =>
+        orders
+          .filter((order) => order.executedQuantity > 0)
+          .map(mapMonitoringRowToExecutionTickerRow)
+      )
+    );
   }
 
   observeExecutions(): Observable<ExecutionTickerRow> {

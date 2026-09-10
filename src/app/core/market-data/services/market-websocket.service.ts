@@ -361,9 +361,15 @@ export class MarketWebsocketService {
   }
 
   private isAuthenticationAcknowledged(message: FeederInboundMessage<unknown>): boolean {
-    const marker = `${message.action ?? message.event ?? message.type ?? ''}`.toLowerCase();
+    const marker = `${message.action ?? message.event ?? message.type ?? message['event_type'] ?? ''}`.toLowerCase();
+    const text = typeof message['message'] === 'string' ? message['message'].toLowerCase() : '';
 
-    return marker === 'authenticated' || marker === 'auth_ok' || marker === 'auth_success';
+    return (
+      marker === 'authenticated' ||
+      marker === 'auth_ok' ||
+      marker === 'auth_success' ||
+      (marker === 'system' && text.includes('authenticated successfully'))
+    );
   }
 
   private isAuthenticationFailure(message: FeederInboundMessage<unknown>): boolean {

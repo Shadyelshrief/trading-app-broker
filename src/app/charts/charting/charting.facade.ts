@@ -96,6 +96,20 @@ export class ChartingFacade implements OnDestroy {
     this.subscribeRealtime(instrument);
   }
 
+  clearInstrument(): void {
+    this.realtimeSubscription?.unsubscribe();
+    this.clearComparisonRealtime();
+    this.patch({
+      selectedInstrument: null,
+      instrumentOptions: [],
+      chartData: [],
+      comparisonSeries: [],
+      lastPrice: undefined,
+      lastUpdated: undefined,
+      error: undefined
+    });
+  }
+
   updateTimePeriod(timePeriod: ChartTimePeriod): void {
     this.patch({ timePeriod });
     this.loadHistoricalData();

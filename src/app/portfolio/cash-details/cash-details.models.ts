@@ -28,11 +28,3 @@ export interface CashPositionSummary {
   totalReservedSell: number;
   totalLimit: number;
 }
-
-export interface CashDetailsDialogData {
-  clientId: string;
-  portfolioId: string;
-  portfolioCurrency: string;
-  wallets: readonly CashDetailsRow[];
-  summary: CashPositionSummary;
-}

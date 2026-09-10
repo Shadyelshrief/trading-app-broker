@@ -7,15 +7,14 @@
       </div>
       <div class="order-entry__actions">
         <button mat-stroked-button type="button" (click)="clear()">Clear</button>
-        <button mat-stroked-button type="button" [disabled]="form.invalid" (click)="calculate()">Calculate</button>
-        <button mat-stroked-button type="button" [disabled]="form.invalid" (click)="simulate()">Simulate</button>
+        <button mat-stroked-button type="button" [disabled]="form.invalid || vm.loading" (click)="calculate()">Calculate</button>
         <button
           mat-flat-button
           type="button"
           class="order-entry__primary"
           [class.order-entry__primary--buy]="form.controls.orderSide.value === 'BUY'"
           [class.order-entry__primary--sell]="form.controls.orderSide.value === 'SELL'"
-          [disabled]="form.invalid"
+          [disabled]="form.invalid || vm.loading"
           (click)="confirmPlace(vm)"
         >
           {{ form.controls.orderSide.value === 'BUY' ? 'Buy' : 'Sell' }}
@@ -25,6 +24,9 @@
 
     <div class="order-entry__workspace">
       <main class="order-entry__ticket">
+        @if (vm.loading) {
+          <section class="order-entry__result" role="status">Calculating order preview...</section>
+        }
         @if (vm.warning) {
           <section class="order-entry__warning">{{ vm.warning }}</section>
         }
@@ -35,7 +37,7 @@
           <section class="order-entry__result" [class.order-entry__result--failed]="!vm.lastResult.success">
             <strong>{{ vm.lastResult.message }}</strong>
             @if (vm.lastResult.orderNumber) {
-              <span>Order Number: {{ vm.lastResult.orderNumber }}</span>
+              <span>Order Reference: {{ vm.lastResult.orderNumber }}</span>
             }
             @if (vm.lastResult.orderAmount !== undefined) {
               <span>Order Amount: {{ vm.lastResult.orderAmount | number: '1.2-2' }}</span>
@@ -87,15 +89,13 @@
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Symbol</mat-label>
-        <input matInput type="text" [formControl]="symbolSearch" [matAutocomplete]="symbolAutocomplete" [placeholder]="form.controls.market.value ? 'Search symbol ID or name' : 'Select market first'" />
-        <mat-autocomplete #symbolAutocomplete="matAutocomplete" [displayWith]="displaySymbol" (optionSelected)="selectSymbol($event.option.value)">
-          @for (symbol of vm.symbolOptions; track symbol.symbolId + symbol.market) {
-            <mat-option [value]="symbol">{{ symbol.symbolId }} · {{ symbol.symbolName }} · {{ symbol.market }}</mat-option>
-          }
-        </mat-autocomplete>
-      </mat-form-field>
+      <app-asset-autocomplete
+        [control]="symbolSearch"
+        [options]="vm.symbolOptions"
+        [placeholder]="form.controls.market.value ? 'Search symbol ID or name' : 'Select market first'"
+        [required]="true"
+        (assetSelected)="selectSymbol($event)"
+      />
 
       <mat-form-field appearance="outline">
         <mat-label>Order Side</mat-label>
@@ -147,6 +147,9 @@
       <mat-form-field appearance="outline">
         <mat-label>Expiry Date</mat-label>
         <input matInput type="date" formControlName="expiryDate" />
+        @if (form.controls.expiryDate.hasError('expiryDateAfterToday')) {
+          <mat-error>Expiry date must be after today.</mat-error>
+        }
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -198,6 +201,36 @@
             <span [style.left.%]="natMidPercent(vm)"></span>
           </div>
         </section>
+
+        @if (preTrade$ | async; as preTrade) {
+          @if (preTrade.snapshot || preTrade.loading || preTrade.error) {
+            <section class="order-entry__pre-trade" aria-label="Pre-trade snapshot" [attr.aria-busy]="preTrade.loading">
+              <h3>Pre-Trade</h3>
+              @if (preTrade.loading) {
+                <p role="status">Loading pre-trade data...</p>
+              }
+              @if (preTrade.error) {
+                <p role="alert">{{ preTrade.error }}</p>
+                <button mat-stroked-button type="button" (click)="facade.refreshPreTrade()">Retry</button>
+              }
+              @if (preTrade.snapshot; as snapshot) {
+                <dl>
+                  <div><dt>Purchasing Power</dt><dd>{{ snapshot.purchasingPower | number: '1.2-2' }}</dd></div>
+                  <div><dt>Available Quantity</dt><dd>{{ snapshot.availableQuantity | number: '1.0-6' }}</dd></div>
+                  <div><dt>Pending Buy Quantity</dt><dd>{{ snapshot.pendingBuyQuantity | number: '1.0-6' }}</dd></div>
+                  <div><dt>Pending Sell Quantity</dt><dd>{{ snapshot.pendingSellQuantity | number: '1.0-6' }}</dd></div>
+                  <div><dt>Unsettled Buy Quantity</dt><dd>{{ snapshot.unsettledBuyQuantity | number: '1.0-6' }}</dd></div>
+                  <div><dt>Unsettled Sell Quantity</dt><dd>{{ snapshot.unsettledSellQuantity | number: '1.0-6' }}</dd></div>
+                  <div><dt>Pending Buy Amount</dt><dd>{{ snapshot.pendingBuyAmount | number: '1.2-2' }}</dd></div>
+                  <div><dt>Margin Account</dt><dd>{{ snapshot.isMargin ? 'Yes' : 'No' }}</dd></div>
+                  <div><dt>Marginable Value</dt><dd>{{ (snapshot.marginableValue | number: '1.2-2') ?? '--' }}</dd></div>
+                  <div><dt>Cover Ratio</dt><dd>{{ (snapshot.coverRatio | number: '1.2-2') ?? '--' }}</dd></div>
+                  <div><dt>Facility Limit</dt><dd>{{ (snapshot.facilityLimit | number: '1.2-2') ?? '--' }}</dd></div>
+                </dl>
+              }
+            </section>
+          }
+        }
       </main>
 
       <app-order-entry-market-depth

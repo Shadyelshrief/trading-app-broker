@@ -5,8 +5,15 @@ export type WorkspaceRestoreState = 'IDLE' | 'RESTORING' | 'RESTORED' | 'PARTIAL
 export interface WorkspaceGlobalState {
   market?: string;
   index?: string;
+  marketStatuses?: WorkspaceMarketStatus[];
   theme?: string;
   language?: string;
+}
+
+export interface WorkspaceMarketStatus {
+  id: string;
+  market: string;
+  index: string;
 }
 
 export interface WorkspaceWindowGeometry {

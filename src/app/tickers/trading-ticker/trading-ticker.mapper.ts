@@ -1,32 +1,28 @@
 import { buildTradesTopic, parseTradesTopic } from '../../core/market-data';
+import { buildReferenceFullMarketRows } from '../../market/full-market/full-market-reference.data';
 import { resolveDirection } from '../../market/utils/direction.util';
 import { MarketTickerItem } from '../../shared/components/market-ticker/market-ticker.component';
-import { getWatchListSymbolUniverse } from '../../watchlists/saved-watch-list/saved-watch-list.mapper';
-import { SymbolOption, WatchListConfig } from '../../watchlists/saved-watch-list/saved-watch-list.models';
+import { getSharedSymbolOptions } from '../../shared/utils/symbol-reference.util';
 import { TickerMode, TickerSettings } from '../ticker-settings.models';
 import { TradingTickerItem } from './trading-ticker.models';
 
 type UnknownRecord = Record<string, unknown>;
 
+interface TradingTickerSymbol {
+  symbolId: string;
+  symbolName: string;
+  market: string;
+  marketShortName: string;
+  sector?: string;
+  currency: string;
+}
+
 const MAX_TICKER_TRADES = 120;
 
 export function resolveTradingTickerSymbols(
-  settings: TickerSettings,
-  watchLists: readonly WatchListConfig[]
-): SymbolOption[] {
-  if (settings.symbols?.length) {
-    return dedupeSymbols(settings.symbols);
-  }
-
-  if (settings.watchListId) {
-    const watchList = watchLists.find((list) => list.id === settings.watchListId);
-
-    if (watchList?.selectedSymbols?.length) {
-      return dedupeSymbols(watchList.selectedSymbols);
-    }
-  }
-
-  return getWatchListSymbolUniverse().filter((symbol) => {
+  settings: TickerSettings
+): TradingTickerSymbol[] {
+  return getTradingTickerSymbolUniverse().filter((symbol) => {
     const marketMatches =
       !settings.market ||
       settings.market === 'all' ||
@@ -37,18 +33,14 @@ export function resolveTradingTickerSymbols(
   });
 }
 
-export function buildTradingTickerTopics(settings: TickerSettings, symbols: readonly SymbolOption[]): string[] {
-  if (settings.symbols?.length || settings.watchListId || (settings.sector && settings.sector !== 'all')) {
-    return symbols.map((symbol) => buildTradesTopic(resolveExchange(symbol), symbol.symbolId));
-  }
-
-  return resolveExchanges(settings.market).map((exchange) => buildTradesTopic(exchange));
+export function buildTradingTickerTopics(settings: TickerSettings, symbols: readonly TradingTickerSymbol[]): string[] {
+  return symbols.map((symbol) => buildTradesTopic(resolveExchange(symbol), symbol.symbolId));
 }
 
 export function mapTradePayloadToTradingTickerItems(
   payload: unknown,
   topic: string,
-  symbols: readonly SymbolOption[]
+  symbols: readonly TradingTickerSymbol[]
 ): TradingTickerItem[] {
   const symbolLookup = new Map(symbols.map((symbol) => [`${resolveExchange(symbol)}:${symbol.symbolId.toUpperCase()}`, symbol]));
 
@@ -122,7 +114,7 @@ export function mapTradingTickerItemToMarketTicker(item: TradingTickerItem): Mar
 }
 
 export function getTradingTickerSectors(settings: TickerSettings): string[] {
-  const symbols = getWatchListSymbolUniverse().filter(
+  const symbols = getTradingTickerSymbolUniverse().filter(
     (symbol) =>
       !settings.market ||
       settings.market === 'all' ||
@@ -132,10 +124,27 @@ export function getTradingTickerSectors(settings: TickerSettings): string[] {
   return ['all', ...new Set(symbols.map((symbol) => symbol.sector).filter((sector): sector is string => Boolean(sector)))];
 }
 
+function getTradingTickerSymbolUniverse(): TradingTickerSymbol[] {
+  const references = [
+    ...buildReferenceFullMarketRows('ADX'),
+    ...buildReferenceFullMarketRows('DFM')
+  ];
+  const sectors = new Map(references.map((row) => [`${row.market}:${row.symbolId}`, row.sector]));
+
+  return getSharedSymbolOptions().map((symbol) => ({
+    symbolId: symbol.symbolId,
+    symbolName: symbol.symbolName,
+    market: symbol.market,
+    marketShortName: symbol.market,
+    sector: sectors.get(`${symbol.market}:${symbol.symbolId}`),
+    currency: symbol.currency
+  }));
+}
+
 function mapTradeRecord(
   value: unknown,
   topic: string,
-  symbolLookup: ReadonlyMap<string, SymbolOption>,
+  symbolLookup: ReadonlyMap<string, TradingTickerSymbol>,
   index: number
 ): TradingTickerItem | null {
   const record = toRecord(value);
@@ -149,10 +158,7 @@ function mapTradeRecord(
     toString(record['exchange'] ?? record['market'] ?? record['marketShortName'] ?? record['venue']) ??
     parsedTopic.exchange
   ).toLowerCase();
-  const symbolId = (
-    toString(record['symbolId'] ?? record['symbol_id'] ?? record['symbol'] ?? record['ticker']) ??
-    parsedTopic.symbolId
-  )?.toUpperCase();
+  const symbolId = resolveTradeSymbolId(record, parsedTopic.symbolId);
 
   if (!symbolId) {
     return null;
@@ -171,7 +177,18 @@ function mapTradeRecord(
   return {
     id: `${exchange}:${symbolId}:${tradePrice}:${tradedQuantity}:${toString(record['sequence']) ?? `${index}-${receivedAt}`}`,
     symbolId,
-    symbolName: toString(record['symbolName'] ?? record['symbol_name'] ?? record['name']) ?? metadata?.symbolName ?? symbolId,
+    symbolName:
+      toString(
+        record['symbolName'] ??
+          record['symbol_name'] ??
+          record['securityName'] ??
+          record['security_name'] ??
+          record['assetName'] ??
+          record['asset_name'] ??
+          record['companyName'] ??
+          record['company_name'] ??
+          record['name']
+      ) ?? metadata?.symbolName ?? symbolId,
     tradedQuantity,
     tradePrice,
     change,
@@ -214,21 +231,40 @@ function unwrapTradePayload(payload: unknown): unknown[] {
   return [record];
 }
 
-function resolveExchanges(market: TickerSettings['market']): string[] {
-  switch (market) {
-    case 'adx':
-      return ['adx'];
-    case 'dfm':
-      return ['dfm'];
-    case 'tadawul':
-      return ['tadawul'];
-    default:
-      return ['adx', 'dfm', 'tadawul'];
-  }
+function resolveExchange(symbol: TradingTickerSymbol): string {
+  return symbol.marketShortName === 'TADAWUL' ? 'tadawul' : symbol.marketShortName.toLowerCase();
 }
 
-function resolveExchange(symbol: SymbolOption): string {
-  return symbol.marketShortName === 'TADAWUL' ? 'tadawul' : symbol.marketShortName.toLowerCase();
+function resolveTradeSymbolId(record: UnknownRecord, topicSymbolId?: string): string | undefined {
+  const candidates = [
+    record['symbolId'],
+    record['symbol_id'],
+    record['symbolCode'],
+    record['symbol_code'],
+    record['symbolShortName'],
+    record['symbol_short_name'],
+    record['securityId'],
+    record['security_id'],
+    record['securityCode'],
+    record['security_code'],
+    record['instrumentId'],
+    record['instrument_id'],
+    record['assetCode'],
+    record['asset_code'],
+    record['ticker'],
+    record['symbol'],
+    topicSymbolId
+  ];
+
+  for (const candidate of candidates) {
+    const value = toString(candidate)?.toUpperCase();
+
+    if (value && value !== 'TRADE' && value !== 'TRADES') {
+      return value;
+    }
+  }
+
+  return undefined;
 }
 
 function safeParseTradesTopic(topic: string): { exchange: string; symbolId?: string } {
@@ -290,20 +326,4 @@ function formatTime(value: unknown, fallback: number): string {
     second: '2-digit',
     hour12: false
   }).format(toTimestamp(value) ?? fallback);
-}
-
-function dedupeSymbols(symbols: readonly SymbolOption[]): SymbolOption[] {
-  const seen = new Set<string>();
-  const result: SymbolOption[] = [];
-
-  for (const symbol of symbols) {
-    const key = `${symbol.marketShortName}:${symbol.symbolId}`;
-
-    if (!seen.has(key)) {
-      seen.add(key);
-      result.push(symbol);
-    }
-  }
-
-  return result;
 }

@@ -6,13 +6,16 @@ import {
   combineLatest,
   debounceTime,
   distinctUntilChanged,
+  finalize,
   map,
   of,
   shareReplay,
+  startWith,
   switchMap,
   tap
 } from 'rxjs';
 
+import { readHttpErrorMessage } from '../../shared/utils/http-error.util';
 import { OrderService } from '../services/order.service';
 import type {
   CashAccountOption,
@@ -22,15 +25,18 @@ import type {
   PortfolioOption,
   SymbolOption
 } from '../services/order.models';
-import type { OrderEntryViewModel } from './order-entry.models';
+import type { OrderEntryViewModel, PreTradeSnapshotState } from './order-entry.models';
 
 interface OrderEntryState {
   selectedClient: ClientOption | null;
   selectedMarket: string | null;
   selectedPortfolioId: string | null;
+  selectedCashAccountId: string | null;
   selectedSymbol: SymbolOption | null;
+  preTradeRefreshKey: number;
   calculation: OrderEntryViewModel['calculation'];
   lastResult: OrderActionResult | null;
+  loading: boolean;
   warning?: string;
   error?: string;
 }
@@ -42,9 +48,12 @@ export class OrderEntryFacade {
     selectedClient: null,
     selectedMarket: null,
     selectedPortfolioId: null,
+    selectedCashAccountId: null,
     selectedSymbol: null,
+    preTradeRefreshKey: 0,
     calculation: null,
-    lastResult: null
+    lastResult: null,
+    loading: false
   });
   private readonly clientQuerySubject = new BehaviorSubject('');
   private readonly symbolQuerySubject = new BehaviorSubject('');
@@ -113,6 +122,34 @@ export class OrderEntryFacade {
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
+  readonly preTrade$ = this.stateSubject.pipe(
+    map((state) => ({
+      clientId: state.selectedClient?.clientId,
+      portfolioId: state.selectedPortfolioId,
+      walletId: state.selectedCashAccountId,
+      assetId: state.selectedSymbol?.productId,
+      refreshKey: state.preTradeRefreshKey
+    })),
+    distinctUntilChanged((a, b) => a.clientId === b.clientId && a.portfolioId === b.portfolioId &&
+      a.walletId === b.walletId && a.assetId === b.assetId && a.refreshKey === b.refreshKey),
+    switchMap(({ clientId, portfolioId, walletId, assetId }): Observable<PreTradeSnapshotState> => {
+      if (!clientId || !portfolioId || !walletId || !assetId) {
+        return of({ snapshot: null, loading: false });
+      }
+
+      return this.service.getPreTradeSnapshot(clientId, portfolioId, walletId, assetId).pipe(
+        map((snapshot) => ({ snapshot, loading: false })),
+        startWith({ snapshot: null, loading: true }),
+        catchError((error) => of({
+          snapshot: null,
+          loading: false,
+          error: readHttpErrorMessage(error, 'Pre-trade data could not be loaded.')
+        }))
+      );
+    }),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
+
   readonly vm$: Observable<OrderEntryViewModel> = this.stateSubject.pipe(
     switchMap((state) =>
       this.clientOptions$.pipe(
@@ -137,7 +174,7 @@ export class OrderEntryFacade {
                               selectedSymbol: state.selectedSymbol,
                               calculation: state.calculation,
                               lastResult: state.lastResult,
-                              loading: false,
+                              loading: state.loading,
                               warning: state.warning,
                               error: state.error
                             }))
@@ -165,7 +202,7 @@ export class OrderEntryFacade {
   }
 
   selectClient(client: ClientOption | null): void {
-    this.patch({ selectedClient: client, selectedMarket: null, selectedPortfolioId: null, selectedSymbol: null, lastResult: null, error: undefined });
+    this.patch({ selectedClient: client, selectedMarket: null, selectedPortfolioId: null, selectedCashAccountId: null, selectedSymbol: null, lastResult: null, error: undefined });
   }
 
   selectMarket(market: string): void {
@@ -173,10 +210,23 @@ export class OrderEntryFacade {
   }
 
   selectPortfolio(portfolioId: string): void {
-    this.patch({ selectedPortfolioId: portfolioId });
+    this.patch({ selectedPortfolioId: portfolioId, selectedCashAccountId: null });
   }
 
-  selectSymbol(symbol: SymbolOption): void {
+  selectCashAccount(cashAccountId: string): void {
+    this.patch({ selectedCashAccountId: cashAccountId || null });
+  }
+
+  refreshPreTrade(): void {
+    this.patch({ preTradeRefreshKey: this.stateSubject.value.preTradeRefreshKey + 1 });
+  }
+
+  selectSymbol(symbol: SymbolOption | null): void {
+    if (!symbol) {
+      this.patch({ selectedSymbol: null, warning: undefined, lastResult: null, error: undefined });
+      return;
+    }
+
     const warning = !symbol.tradingEnabled || !symbol.productEnabled
       ? 'Selected market/product is not currently marked as trading-enabled. You may continue after reviewing this warning.'
       : undefined;
@@ -184,15 +234,18 @@ export class OrderEntryFacade {
   }
 
   calculateTakeHitOrder(order: OrderEntryForm): Observable<OrderEntryViewModel['calculation']> {
-    return this.service
-      .calculateOrder(order)
-      .pipe(tap((calculation) => this.patch({ calculation, lastResult: null, error: undefined })));
-  }
-
-  simulate(order: OrderEntryForm): Observable<OrderActionResult> {
-    return this.service
-      .simulateOrder(order)
-      .pipe(tap((lastResult) => this.patch({ lastResult, error: undefined })));
+    this.patch({ loading: true, calculation: null, lastResult: null, error: undefined });
+    return this.service.calculateOrder(order).pipe(
+      tap((calculation) => this.patch({ calculation, lastResult: {
+        success: true, message: 'Order calculation completed.', orderAmount: calculation.orderAmount,
+        orderTradeAmount: calculation.tradeAmount, orderFees: calculation.fees
+      } })),
+      catchError((error) => {
+        this.patch({ error: readHttpErrorMessage(error, 'Order preview could not be calculated.') });
+        return of(null);
+      }),
+      finalize(() => this.patch({ loading: false }))
+    );
   }
 
   place(order: OrderEntryForm): Observable<OrderActionResult> {
@@ -216,6 +269,7 @@ export class OrderEntryFacade {
       selectedClient: null,
       selectedMarket: null,
       selectedPortfolioId: null,
+      selectedCashAccountId: null,
       selectedSymbol: null,
       calculation: null,
       warning: undefined,

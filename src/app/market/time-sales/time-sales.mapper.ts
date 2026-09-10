@@ -20,10 +20,18 @@ const MARKET_NAMES: Record<string, { shortName: string; name: string; currency: 
 export function buildTimeSalesTopics(
   market: TimeSalesMarketFilter,
   allSymbols: boolean,
-  symbol: SymbolOption | null
+  symbol: SymbolOption | null,
+  symbolUniverse: readonly SymbolOption[] = []
 ): string[] {
   if (allSymbols) {
-    return getExchangeUniverse(market).map((exchange) => buildTradesTopic(exchange));
+    const symbols =
+      market === 'all'
+        ? symbolUniverse
+        : symbolUniverse.filter((option) => option.marketShortName === marketShortNameForFilter(market));
+
+    return Array.from(
+      new Set(symbols.map((option) => buildTradesTopic(resolveExchangeFromSymbol(option), option.symbolId)))
+    );
   }
 
   if (!symbol) {
@@ -75,8 +83,19 @@ export function prependTradeRows(
     return [...existingRows];
   }
 
-  const incomingIds = new Set(incomingRows.map((row) => row.id));
-  return [...incomingRows, ...existingRows.filter((row) => !incomingIds.has(row.id))].slice(0, maxRows);
+  const seen = new Set<string>();
+  const rows: TimeSalesRow[] = [];
+  for (const row of [...incomingRows, ...existingRows]) {
+    const key = `${row.marketShortName}:${row.id}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      rows.push(row);
+      if (rows.length >= maxRows) {
+        break;
+      }
+    }
+  }
+  return rows;
 }
 
 export function directionClass(direction: TimeSalesDirection): string {
@@ -144,14 +163,7 @@ function mapTradeRecordToRow(
     ) ?? topicParts.exchange
   ).toLowerCase();
 
-  const symbolId = (
-    toString(
-      payloadRecord['symbolId'] ??
-        payloadRecord['symbol_id'] ??
-        payloadRecord['symbol'] ??
-        payloadRecord['ticker']
-    ) ?? topicParts.symbolId
-  )?.toUpperCase();
+  const symbolId = resolveTradeSymbolId(payloadRecord, topicParts.symbolId);
 
   if (!symbolId) {
     return null;
@@ -204,7 +216,17 @@ function mapTradeRecordToRow(
     id: buildTradeRowId(symbolId, executionTime, tradePrice, executedQuantity, payloadRecord['sequence'], index, receivedAt),
     symbolId,
     symbolName:
-      toString(payloadRecord['symbolName'] ?? payloadRecord['symbol_name'] ?? payloadRecord['name']) ??
+      toString(
+        payloadRecord['symbolName'] ??
+          payloadRecord['symbol_name'] ??
+          payloadRecord['securityName'] ??
+          payloadRecord['security_name'] ??
+          payloadRecord['assetName'] ??
+          payloadRecord['asset_name'] ??
+          payloadRecord['companyName'] ??
+          payloadRecord['company_name'] ??
+          payloadRecord['name']
+      ) ??
       metadata?.symbolName ??
       symbolId,
     marketShortName: metadata?.marketShortName ?? marketInfo.shortName,
@@ -309,17 +331,36 @@ function marketShortNameForFilter(market: TimeSalesMarketFilter): string {
   }
 }
 
-function getExchangeUniverse(market: TimeSalesMarketFilter): string[] {
-  switch (market) {
-    case 'adx':
-      return ['adx'];
-    case 'dfm':
-      return ['dfm'];
-    case 'tadawul':
-      return ['tadawul'];
-    default:
-      return ['adx', 'dfm', 'tadawul'];
+function resolveTradeSymbolId(record: UnknownRecord, topicSymbolId?: string): string | undefined {
+  const candidates = [
+    record['symbolId'],
+    record['symbol_id'],
+    record['symbolCode'],
+    record['symbol_code'],
+    record['symbolShortName'],
+    record['symbol_short_name'],
+    record['securityId'],
+    record['security_id'],
+    record['securityCode'],
+    record['security_code'],
+    record['instrumentId'],
+    record['instrument_id'],
+    record['assetCode'],
+    record['asset_code'],
+    record['ticker'],
+    record['symbol'],
+    topicSymbolId
+  ];
+
+  for (const candidate of candidates) {
+    const value = toString(candidate)?.toUpperCase();
+
+    if (value && value !== 'TRADE' && value !== 'TRADES') {
+      return value;
+    }
   }
+
+  return undefined;
 }
 
 function safeParseTradesTopic(topic: string): { exchange: string; symbolId?: string } {

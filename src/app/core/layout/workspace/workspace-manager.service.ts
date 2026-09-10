@@ -110,8 +110,16 @@ export class WorkspaceManagerService {
       }
     }
 
+    if (blocked > 0) {
+      for (const popout of popouts) {
+        this.popoutService.close(popout.id);
+      }
+      opened = 0;
+      blocked = popouts.length;
+    }
+
     this.blockedPopoutCount.set(blocked);
-    this.restoreState.set(blocked === 0 ? 'RESTORED' : opened > 0 ? 'PARTIAL' : 'FAILED');
+    this.restoreState.set(blocked === 0 ? 'RESTORED' : 'FAILED');
     this.pendingPopoutCount.set(blocked);
     return { requested: popouts.length, opened, blocked };
   }

@@ -1,7 +1,20 @@
 import { AsyncPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  QueryList,
+  ViewChildren,
+  effect,
+  inject,
+  input,
+  signal
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
 
 import { WorkspaceLayoutService } from '../../core/layout/workspace/workspace-layout.service';
 import { CreateWatchListDialogComponent } from '../create-watch-list/create-watch-list-dialog.component';
@@ -16,13 +29,18 @@ import { WatchListConfig } from '../saved-watch-list/saved-watch-list.models';
   styleUrl: './watchlists-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class WatchlistsPageComponent {
+export class WatchlistsPageComponent implements AfterViewInit, OnDestroy {
   readonly state = input<{ title: string; route: string; section?: string; screen?: string; context?: Record<string, unknown> }>();
 
   private readonly service = inject(WatchListService);
   private readonly dialog = inject(MatDialog);
   private readonly workspace = inject(WorkspaceLayoutService);
   private readonly createDialogOpened = signal(false);
+  private readonly registeredDragSources = new Set<HTMLElement>();
+  private dragSourcesSubscription?: Subscription;
+
+  @ViewChildren('watchListDragSource', { read: ElementRef })
+  private dragSources!: QueryList<ElementRef<HTMLElement>>;
 
   protected readonly watchLists$ = this.service.getWatchLists();
 
@@ -35,6 +53,16 @@ export class WatchlistsPageComponent {
         queueMicrotask(() => this.openCreateWatchList());
       }
     });
+  }
+
+  ngAfterViewInit(): void {
+    this.syncDragSources();
+    this.dragSourcesSubscription = this.dragSources.changes.subscribe(() => this.syncDragSources());
+  }
+
+  ngOnDestroy(): void {
+    this.dragSourcesSubscription?.unsubscribe();
+    this.clearDragSources();
   }
 
   protected openCreateWatchList(): void {
@@ -88,6 +116,40 @@ export class WatchlistsPageComponent {
         context: { watchListId: id }
       }
     });
+  }
+
+  private syncDragSources(): void {
+    this.clearDragSources();
+
+    for (const source of this.dragSources) {
+      const element = source.nativeElement;
+      const id = element.dataset['watchListId'];
+      const name = element.dataset['watchListName'];
+
+      if (!id) {
+        continue;
+      }
+
+      this.workspace.registerDragSource(element, {
+        type: 'saved-watch-list',
+        state: {
+          title: name || 'Saved Watch List',
+          route: `/app/pricing/watch-lists/${id}`,
+          section: 'pricing',
+          screen: 'saved-watch-list',
+          context: { watchListId: id }
+        }
+      });
+      this.registeredDragSources.add(element);
+    }
+  }
+
+  private clearDragSources(): void {
+    for (const element of this.registeredDragSources) {
+      this.workspace.unregisterDragSource(element);
+    }
+
+    this.registeredDragSources.clear();
   }
 
   captureState() {

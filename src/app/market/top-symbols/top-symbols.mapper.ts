@@ -22,6 +22,14 @@ interface SymbolReference {
   currency: string;
 }
 
+export interface TopSymbolsAssetReference {
+  symbol: string;
+  marketCode: string;
+  label: string;
+  name?: string;
+  currency?: string;
+}
+
 const MARKET_INFO: Record<string, { marketName: string; marketShortName: string; currency: string }> = {
   adx: { marketName: 'AbuDhabi Stock Market', marketShortName: 'ADX', currency: 'AED' },
   dfm: { marketName: 'Dubai Stock Market', marketShortName: 'DFM', currency: 'AED' },
@@ -75,7 +83,9 @@ export function buildTopSymbolsTopic(exchange: string): string {
   return normalizeTopic(`market:${exchange}:top-symbols`);
 }
 
-export function buildTopSymbolsReferenceLookup(): ReadonlyMap<string, SymbolReference> {
+export function buildTopSymbolsReferenceLookup(
+  assets: readonly TopSymbolsAssetReference[] = []
+): ReadonlyMap<string, SymbolReference> {
   const adx = buildReferenceFullMarketRows('ADX').map(
     (row): SymbolReference => ({
       symbolId: row.symbolId,
@@ -97,8 +107,12 @@ export function buildTopSymbolsReferenceLookup(): ReadonlyMap<string, SymbolRefe
     })
   );
 
+  const dynamic = assets
+    .map(mapAssetReference)
+    .filter((reference): reference is SymbolReference => reference !== null);
+
   return new Map(
-    [...adx, ...dfm, ...SAUDI_SYMBOLS].map((reference) => [
+    [...adx, ...dfm, ...SAUDI_SYMBOLS, ...dynamic].map((reference) => [
       `${reference.marketShortName === 'TADAWUL' ? 'tadawul' : reference.marketShortName.toLowerCase()}:${reference.symbolId}`,
       reference
     ])
@@ -124,8 +138,37 @@ export function getTopSymbolsReferenceSymbols(exchange: string): readonly Symbol
   );
 }
 
-export function buildTopSymbolsTickTopics(exchange: string): string[] {
-  return getTopSymbolsReferenceSymbols(exchange).map((reference) => buildTickTopic(exchange, reference.symbolId));
+export function buildTopSymbolsTickTopics(
+  exchange: string,
+  assets: readonly TopSymbolsAssetReference[] = []
+): string[] {
+  const normalizedExchange = exchange.toLowerCase();
+  const assetSymbols = assets
+    .filter((asset) => asset.marketCode.toLowerCase() === normalizedExchange)
+    .map((asset) => asset.symbol.trim())
+    .filter(Boolean);
+  const symbols = assetSymbols.length > 0
+    ? assetSymbols
+    : getTopSymbolsReferenceSymbols(exchange).map((reference) => reference.symbolId);
+
+  return [...new Set(symbols)].map((symbol) => buildTickTopic(exchange, symbol));
+}
+
+export function buildTopSymbolsReferenceRows(
+  exchanges: readonly string[],
+  assets: readonly TopSymbolsAssetReference[] = []
+): TopSymbolRow[] {
+  const dynamicReferences = assets
+    .map(mapAssetReference)
+    .filter((reference): reference is SymbolReference => reference !== null);
+  const references = dynamicReferences.length > 0
+    ? dynamicReferences
+    : exchanges.flatMap((exchange) => getTopSymbolsReferenceSymbols(exchange));
+  const uniqueReferences = new Map(
+    references.map((reference) => [`${reference.marketShortName}:${reference.symbolId}`, reference])
+  );
+
+  return [...uniqueReferences.values()].map(createReferenceTopSymbolRow);
 }
 
 export function mapTopSymbolsPayload(
@@ -470,4 +513,51 @@ function createReferenceFullMarketRow(reference: SymbolReference, exchange: stri
     tradeQuantity: 0,
     ratio: 0
   };
+}
+
+function createReferenceTopSymbolRow(reference: SymbolReference): TopSymbolRow {
+  return {
+    marketName: reference.marketName,
+    marketShortName: reference.marketShortName,
+    symbolName: reference.symbolName,
+    symbolShortName: reference.symbolShortName,
+    symbolId: reference.symbolId,
+    changePercent: 0,
+    changeDirection: 'UNCHANGED',
+    totalVolume: 0,
+    turnover: 0,
+    change: 0,
+    currency: reference.currency,
+    lastPrice: 0,
+    updatedAt: 0
+  };
+}
+
+function mapAssetReference(asset: TopSymbolsAssetReference): SymbolReference | null {
+  const symbolId = asset.symbol.trim().toUpperCase();
+  const exchange = asset.marketCode.trim().toLowerCase();
+
+  if (!symbolId || !exchange) {
+    return null;
+  }
+
+  const marketInfo = MARKET_INFO[exchange] ?? {
+    marketName: `${exchange.toUpperCase()} Market`,
+    marketShortName: exchange.toUpperCase(),
+    currency: 'AED'
+  };
+  const symbolName = asset.name?.trim() || asset.label.replace(new RegExp(`^${escapeRegExp(symbolId)}\\s*-\\s*`, 'i'), '').trim() || symbolId;
+
+  return {
+    symbolId,
+    symbolName,
+    symbolShortName: symbolId,
+    marketName: marketInfo.marketName,
+    marketShortName: marketInfo.marketShortName,
+    currency: asset.currency?.trim() || marketInfo.currency
+  };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

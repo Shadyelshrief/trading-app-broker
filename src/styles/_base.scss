@@ -163,7 +163,7 @@ a {
   min-width: 0;
   max-width: 100%;
   padding: 0.2rem;
-  overflow: hidden;
+  overflow: auto !important;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent),
     rgba(6, 14, 22, 0.88);
@@ -171,11 +171,11 @@ a {
 
 .lm_content > * {
   height: 100%;
-  min-width: 0;
-  min-height: 0;
-  max-width: 100%;
-  max-height: 100%;
-  overflow: hidden !important;
+  min-width: 44rem !important;
+  min-height: 21rem !important;
+  max-width: none;
+  max-height: none;
+  overflow: auto !important;
   border: 1px solid rgba(153, 181, 214, 0.12);
   border-radius: 0.35rem;
   background: var(--surface-2);
@@ -354,7 +354,16 @@ body.gl-popout-window .lm_content .order-entry__header > div:first-child:not(:on
   flex-direction: column;
   gap: 0.2rem;
   padding: 0.2rem;
-  overflow: hidden !important;
+  overflow: auto !important;
+}
+
+.lm_content [class$='__header'],
+.lm_content [class$='__toolbar'],
+.lm_content [class$='__filters'],
+.lm_content [class$='__form'],
+.lm_content [class$='__meta'],
+.lm_content [class$='__footer'] {
+  flex-shrink: 0;
 }
 
 .lm_content .screen-filter-panel,
@@ -514,8 +523,8 @@ body.gl-popout-window .lm_content .order-entry__header > div:first-child:not(:on
 .lm_content .market-grid-shell,
 .lm_content .market-depth-book,
 .lm_content .price-spectrum-book {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 12rem !important;
+  min-height: 12rem !important;
 }
 
 .lm_content .time-sales__grid,
@@ -524,7 +533,13 @@ body.gl-popout-window .lm_content .order-entry__header > div:first-child:not(:on
 .lm_content .news-announcements__grid,
 .lm_content .performance-page__grid {
   height: auto !important;
-  min-height: 0 !important;
+  min-height: 12rem !important;
+}
+
+.screen-dialog__content > * {
+  min-width: 20rem;
+  min-height: 12rem;
+  overflow: auto !important;
 }
 
 .lm_content .ag-theme-quartz {

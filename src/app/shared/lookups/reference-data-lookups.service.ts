@@ -147,6 +147,17 @@ export class ReferenceDataLookupsService {
     return this.assetsByMarket.get(code) ?? of([]);
   }
 
+  getAllAssets(): Observable<ProductLookupOption[]> {
+    return this.markets$.pipe(
+      switchMap((markets) =>
+        markets.length
+          ? forkJoin(markets.map((market) => this.getAssetsByMarket(market.code)))
+          : of([] as ProductLookupOption[][])
+      ),
+      map((groups) => groups.flat())
+    );
+  }
+
   searchAssets(query: string, marketCode?: string): Observable<ProductLookupOption[]> {
     const q = query.trim();
     const code = marketCode?.trim().toUpperCase();

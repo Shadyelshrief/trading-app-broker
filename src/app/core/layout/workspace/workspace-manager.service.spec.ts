@@ -61,20 +61,23 @@ describe('WorkspaceManagerService', () => {
     expect(storage.save).toHaveBeenCalled();
   });
 
-  it('reports partial restoration when the browser blocks a window', () => {
+  it('rolls back every restored window when the browser blocks any saved popout', () => {
     service.deserializePreference(preference([savedPopout('POP-1'), savedPopout('POP-2')]));
     let calls = 0;
+    const close = jasmine.createSpy('close');
     const opener = () => {
       calls += 1;
       if (calls === 2) {
         throw new Error('blocked');
       }
-      return createHandle();
+      return createHandle(close);
     };
 
-    expect(service.restorePopouts(opener)).toEqual({ requested: 2, opened: 1, blocked: 1 });
-    expect(service.getRestoreState()).toBe('PARTIAL');
-    expect(service.pendingPopoutCount()).toBe(1);
+    expect(service.restorePopouts(opener)).toEqual({ requested: 2, opened: 0, blocked: 2 });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(popoutService.activeCount()).toBe(0);
+    expect(service.getRestoreState()).toBe('FAILED');
+    expect(service.pendingPopoutCount()).toBe(2);
   });
 });
 
@@ -103,7 +106,7 @@ function savedPopout(id: string) {
   };
 }
 
-function createHandle(): WorkspacePopoutHandle {
+function createHandle(close = jasmine.createSpy('close')): WorkspacePopoutHandle {
   const child = {
     closed: false,
     focus: jasmine.createSpy('focus'),
@@ -114,6 +117,6 @@ function createHandle(): WorkspacePopoutHandle {
   return {
     getWindow: () => child,
     toConfig: () => ({ root: { type: 'component', componentType: 'charts' } }),
-    close: () => undefined
+    close
   };
 }

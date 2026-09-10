@@ -2,25 +2,12 @@
   <section class="market-depth-page">
     <section class="market-depth-page__toolbar">
       <div class="market-depth-page__filters">
-        <mat-form-field appearance="outline" class="market-depth-page__symbol-field">
-          <mat-label>Symbol</mat-label>
-          <input
-            matInput
-            type="text"
-            [formControl]="symbolControl"
-            [matAutocomplete]="symbolAuto"
-            placeholder="Search symbol ID or symbol name"
-          />
-          <mat-autocomplete #symbolAuto="matAutocomplete" [displayWith]="displaySymbol">
-            @for (option of vm.filteredSymbolOptions; track option.market + '-' + option.symbolId) {
-              <mat-option [value]="option">
-                <span class="market-depth-page__option-symbol">{{ option.symbolId }}</span>
-                <span class="market-depth-page__option-name">{{ option.symbolName }}</span>
-                <span class="market-depth-page__option-market">{{ option.market }}</span>
-              </mat-option>
-            }
-          </mat-autocomplete>
-        </mat-form-field>
+        <app-asset-autocomplete
+          class="market-depth-page__symbol-field"
+          placeholder="Search symbol ID or symbol name"
+          [control]="symbolControl"
+          [options]="vm.filteredSymbolOptions"
+        />
         <app-linked-filter-group-control [value]="linkedFilterGroup()" (valueChange)="setLinkedFilterGroup($event)" />
       </div>
 

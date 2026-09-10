@@ -11,7 +11,9 @@
       <div><dt>Order Type</dt><dd>{{ data.order.orderType }}</dd></div>
       <div><dt>Session</dt><dd>{{ data.sessionLabel || '--' }}</dd></div>
       <div><dt>Price</dt><dd>{{ data.order.orderPrice || 'Market' }}</dd></div>
-      <div><dt>Fees</dt><dd>{{ data.fees | number: '1.2-2' }}</dd></div>
+      <div><dt>Commission</dt><dd>{{ (data.commission ?? 0) | number: '1.2-2' }}</dd></div>
+      <div><dt>VAT</dt><dd>{{ (data.vat ?? 0) | number: '1.2-2' }}</dd></div>
+      <div><dt>Total Fees</dt><dd>{{ data.fees | number: '1.2-2' }}</dd></div>
       <div><dt>Order Amount</dt><dd>{{ data.orderAmount | number: '1.2-2' }}</dd></div>
       <div><dt>Expires On</dt><dd>{{ data.expiresOn || '--' }}</dd></div>
       <div><dt>Portfolio</dt><dd>{{ data.portfolioLabel }}</dd></div>

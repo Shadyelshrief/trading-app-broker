@@ -13,10 +13,12 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { WorkspaceLayoutService } from './workspace-layout.service';
+import { HeaderMarketStatusComponent } from '../trading-header/header-market-status.component';
 
 @Component({
   selector: 'app-workspace',
   standalone: true,
+  imports: [HeaderMarketStatusComponent],
   templateUrl: './workspace.component.html',
   styleUrl: './workspace.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

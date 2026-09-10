@@ -8,6 +8,7 @@ import { ReferenceDataLookupsService } from '../../shared/lookups/reference-data
 import type { OrderTransactionDetails } from '../order-transaction-details/order-transaction-details.models';
 import {
   buildSearchParams,
+  mapCalculationResponse,
   mapOrderActionResponse,
   mapOrderDetailsResponse,
   mapMonitoringRowToOrderDetails,
@@ -31,6 +32,7 @@ import type {
   OrderStatisticsRequest,
   OrderStatisticsRow,
   PortfolioOption,
+  PreTradeSnapshot,
   SymbolOption,
   SymbolOrderOptions
 } from './order.models';
@@ -62,7 +64,7 @@ export class OrderService {
               symbolName: product.label.replace(`${product.symbol} - `, ''),
               symbolShortName: product.symbol,
               market: product.marketCode,
-              currency: '',
+              currency: product.currency ?? '',
               tradingEnabled: true,
               productEnabled: true
             };
@@ -138,15 +140,28 @@ export class OrderService {
     );
   }
 
-  simulateOrder(orderRequest: OrderRequest): Observable<OrderActionResult> {
-    return this.calculateOrder(orderRequest).pipe(
-      map((calculation) => ({
-        success: true,
-        message: 'Order calculation completed.',
-        orderAmount: calculation.orderAmount,
-        orderTradeAmount: calculation.tradeAmount,
-        orderFees: calculation.fees
-      }))
+  getPreTradeSnapshot(clientId: string, portfolioId: string, walletId: string, assetId: string): Observable<PreTradeSnapshot> {
+    const params = new HttpParams().set('portfolioId', portfolioId).set('walletId', walletId).set('assetId', assetId);
+
+    return this.http.get<ApiResponse<PreTradeSnapshot>>(
+      `${environment.apiUrl}/clients/${encodeURIComponent(clientId)}/orders/pre-trade`,
+      { params }
+    ).pipe(
+      map((response) => {
+        if ((response.status && response.status !== 'SUCCESS') || !response.body) {
+          throw new Error(response.message || 'Pre-trade data is unavailable.');
+        }
+        const snapshot = response.body;
+        const quantitiesAndAmounts = [snapshot.purchasingPower, snapshot.availableQuantity,
+          snapshot.pendingBuyQuantity, snapshot.pendingSellQuantity, snapshot.unsettledBuyQuantity,
+          snapshot.unsettledSellQuantity, snapshot.pendingBuyAmount];
+        const marginValues = [snapshot.marginableValue, snapshot.coverRatio, snapshot.facilityLimit];
+        if (!quantitiesAndAmounts.every(Number.isFinite) || typeof snapshot.isMargin !== 'boolean' ||
+          marginValues.some((value) => value != null && !Number.isFinite(value))) {
+          throw new Error('Pre-trade response contains invalid data.');
+        }
+        return snapshot;
+      })
     );
   }
 
@@ -193,14 +208,6 @@ export class OrderService {
 
   cancelOrder(cancelRequest: OrderActionRequest): Observable<OrderActionResult> {
     return this.http.delete<unknown>(`${this.base}/${encodeURIComponent(cancelRequest.orderNumber)}`).pipe(map(mapOrderActionResponse));
-  }
-
-  suspendOrder(suspendRequest: OrderActionRequest): Observable<OrderActionResult> {
-    return of({ success: false, message: 'Suspend order is not supported by the current broker API.' });
-  }
-
-  activateOrder(activateRequest: OrderActionRequest): Observable<OrderActionResult> {
-    return of({ success: false, message: 'Activate order is not supported by the current broker API.' });
   }
 
   getOrderTransactionDetails(orderNumber: string): Observable<OrderTransactionDetails> {
@@ -302,6 +309,8 @@ interface OnlineOrderRequest {
 }
 
 interface ApiResponse<T> {
+  status?: string;
+  message?: string;
   body?: T;
 }
 
@@ -344,16 +353,25 @@ function mapTimeInForce(value: OrderEntryForm['goodTill']): OnlineOrderRequest['
 }
 
 function mapBackendCalculation(response: unknown, order: OrderEntryForm): OrderCalculationResult {
-  const record = toRecord(response);
-  const body = toRecord(record?.['body']) ?? {};
-  const tradeAmount = toNumber(body['tradeValue']) ?? (order.quantity ?? 0) * (order.orderPrice ?? 0);
-  const fees = (toNumber(body['estimatedCommission']) ?? 0) + (toNumber(body['estimatedVat']) ?? 0);
+  const envelope = toRecord(response);
+  if (envelope?.['status'] && envelope['status'] !== 'SUCCESS') {
+    throw new Error(typeof envelope['message'] === 'string' ? envelope['message'] : 'Order calculation failed.');
+  }
+  const body = toRecord(envelope?.['body']);
+  if (!body || !['tradeValue', 'estimatedCommission', 'estimatedVat', 'totalRequiredOrReceived']
+    .every((key) => toNumber(body[key]) !== undefined)) {
+    throw new Error('The order calculator returned incomplete totals. Please retry.');
+  }
+  const mapped = mapCalculationResponse(response);
+  const tradeAmount = mapped.tradeAmount;
+
   return {
+    ...mapped,
     quantity: order.quantity ?? 0,
-    orderPrice: order.orderPrice ?? 0,
+    orderPrice: order.orderType === 'LIMIT' ? order.orderPrice ?? 0
+      : order.quantity ? tradeAmount / order.quantity : 0,
     tradeAmount,
-    fees,
-    orderAmount: toNumber(body['totalRequiredOrReceived']) ?? tradeAmount + fees
+    orderAmount: mapped.orderAmount
   };
 }
 

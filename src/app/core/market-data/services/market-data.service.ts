@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, combineLatest, distinctUntilChanged, map, shareReplay, startWith, throwError } from 'rxjs';
+import { Observable, auditTime, combineLatest, distinctUntilChanged, map, shareReplay, startWith, throwError } from 'rxjs';
 
 import { FeederInboundMessage } from '../interfaces/feeder-message.interface';
 import { MarketStream } from '../interfaces/market-stream.interface';
@@ -87,6 +87,8 @@ export class MarketDataService implements MarketStream {
         )
       )
     ).pipe(
+      // Snapshot consumers need the latest value per topic, not a rebuild per tick.
+      auditTime(100),
       map((entries) =>
         entries.reduce<Record<string, TPayload>>((accumulator, entry) => {
           if (entry.payload !== undefined) {

@@ -6,7 +6,6 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   HostListener,
   inject,
   input,
@@ -136,23 +135,12 @@ export class MarketGridComponent {
   protected readonly loadingMessage = signal('Loading market data...');
 
   constructor() {
-    effect(() => {
-      const api = this.gridApi;
-
-      if (!api) {
-        return;
-      }
-
-      api.setGridOption('rowData', [...this.rowData()]);
-    });
-
     inject(DestroyRef).onDestroy(() => this.destroyContextMenu());
   }
 
   protected onGridReady(event: GridReadyEvent<any>): void {
     this.gridApi = event.api;
     this.restoreState();
-    event.api.setGridOption('rowData', [...this.rowData()]);
     queueMicrotask(() => {
       event.api.sizeColumnsToFit();
     });
@@ -381,14 +369,17 @@ export class MarketGridComponent {
       return gridOptions.getRowId(params);
     }
 
-    const candidate =
-      params.data['symbolId'] ??
-      params.data['symbol'] ??
-      params.data['id'] ??
-      params.data['key'];
+    const row = params.data;
+    const candidate = row['id'] ?? row['key'];
 
-    return typeof candidate === 'string' || typeof candidate === 'number'
-      ? `${candidate}`
-      : JSON.stringify(params.data);
+    if (typeof candidate === 'string' || typeof candidate === 'number') {
+      return JSON.stringify([row['marketShortName'] ?? row['market'] ?? row['exchange'] ?? '', candidate]);
+    }
+
+    const symbol = row['symbolId'] ?? row['symbol'];
+
+    return typeof symbol === 'string' || typeof symbol === 'number'
+      ? JSON.stringify([row['marketShortName'] ?? row['market'] ?? row['exchange'] ?? '', symbol])
+      : JSON.stringify(row);
   }
 }

@@ -142,6 +142,46 @@
   padding: 1rem;
 }
 
+.order-entry__pre-trade {
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-block: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.order-entry__pre-trade h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+}
+
+.order-entry__pre-trade dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+
+.order-entry__pre-trade dl > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.order-entry__pre-trade dt,
+.order-entry__pre-trade p {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.order-entry__pre-trade dd {
+  margin: 0.25rem 0 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.order-entry__pre-trade [role='alert'] {
+  color: var(--danger);
+}
+
 .order-entry__nat-mid-labels {
   display: flex;
   justify-content: space-between;

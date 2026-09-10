@@ -12,7 +12,13 @@
     <div class="market-ticker__state">Waiting for realtime ticker feed.</div>
   } @else {
     <div class="market-ticker__viewport">
-      <div class="market-ticker__track">
+      <div
+        #tickerTrack
+        class="market-ticker__track"
+        [style.animation-duration]="scrollDurationSeconds() + 's'"
+        [style.animation-name]="animationName()"
+        (animationiteration)="refreshScrollDistance()"
+      >
         @for (item of duplicatedItems(); track item.id + '-' + $index) {
           <button
             type="button"

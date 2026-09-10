@@ -12,6 +12,7 @@ import {
 
 import { MarketDataService, WebSocketState } from '../../core/market-data';
 import { MarketGridSettings } from '../../shared/models/market-grid.model';
+import { ProductLookupOption, ReferenceDataLookupsService } from '../../shared/lookups/reference-data-lookups.service';
 import { WatchListService } from '../services/watch-list.service';
 import { createSavedWatchListColumns } from './saved-watch-list.columns';
 import {
@@ -45,6 +46,7 @@ const SETTINGS_STORAGE_KEY = 'saved-watch-list-settings-v1';
 export class SavedWatchListFacade {
   private readonly marketData = inject(MarketDataService);
   private readonly watchListService = inject(WatchListService);
+  private readonly referenceData = inject(ReferenceDataLookupsService);
   private readonly watchListIdSubject = new BehaviorSubject<string | null>(null);
   private readonly settingsSubject = new BehaviorSubject<MarketGridSettings>(this.readStoredSettings());
 
@@ -53,13 +55,15 @@ export class SavedWatchListFacade {
   readonly vm$ = combineLatest([
     this.watchListIdSubject,
     this.watchListService.getWatchLists(),
+    this.referenceData.getAllAssets(),
     this.settingsSubject
   ]).pipe(
-    switchMap(([watchListId, watchLists, settings]) => {
+    switchMap(([watchListId, watchLists, assets, settings]) => {
       const config = resolveConfig(watchLists, watchListId);
 
       if (!config) {
         return of({
+          watchLists,
           config: null,
           rows: [],
           loading: false,
@@ -70,7 +74,10 @@ export class SavedWatchListFacade {
         } satisfies SavedWatchListViewModel);
       }
 
-      const symbols = resolveSymbolsForWatchList(config);
+      const symbols = resolveSymbolsForWatchList(
+        config,
+        assets.length ? assets.map(mapAssetToWatchListSymbol) : undefined
+      );
       const initialRows = buildInitialWatchListRows(symbols);
       const topics = buildWatchListTickTopics(symbols);
 
@@ -94,6 +101,7 @@ export class SavedWatchListFacade {
           const connectionTone = mapConnectionTone(socketState);
 
           return {
+            watchLists,
             config,
             rows,
             loading: allRows.every((row) => row.updatedAt === 0) && connectionTone !== 'disconnected',
@@ -154,6 +162,18 @@ export class SavedWatchListFacade {
       return DEFAULT_SETTINGS;
     }
   }
+}
+
+function mapAssetToWatchListSymbol(asset: ProductLookupOption): import('./saved-watch-list.models').SymbolOption {
+  return {
+    assetId: asset.id,
+    symbolId: asset.symbol,
+    symbolName: asset.name ?? asset.symbol,
+    market: asset.marketCode,
+    marketShortName: asset.marketCode,
+    sector: asset.sector,
+    currency: asset.currency ?? (asset.marketCode.toUpperCase() === 'TADAWUL' ? 'SAR' : 'AED')
+  };
 }
 
 function resolveConfig(watchLists: WatchListConfig[], id: string | null): WatchListConfig | null {

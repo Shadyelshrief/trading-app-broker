@@ -2,14 +2,11 @@ import { AsyncPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { debounceTime } from 'rxjs';
 
 import { WorkspaceLayoutService } from '../../core/layout/workspace/workspace-layout.service';
-import { LinkedFilterGroupControlComponent } from '../../shared/components';
+import { AssetAutocompleteComponent, LinkedFilterGroupControlComponent } from '../../shared/components';
 import { MarketDepthBookComponent } from '../../shared/components/market-depth-book/market-depth-book.component';
 import {
   LinkedFilterGroupId,
@@ -19,7 +16,6 @@ import {
 } from '../../shared/services/linked-filter-group.service';
 import { MarketDepthLevel } from '../../shared/utils/market-depth.mapper';
 import { findSharedSymbolOption, getSharedSymbolOptions, normalizeSharedSymbolOption } from '../../shared/utils/symbol-reference.util';
-import { displayDepthSymbol } from './market-depth-by-price.mapper';
 import { MarketDepthByPriceFacade } from './market-depth-by-price.facade';
 import { SymbolOption } from './market-depth-by-price.models';
 
@@ -30,10 +26,8 @@ import { SymbolOption } from './market-depth-by-price.models';
     AsyncPipe,
     DatePipe,
     ReactiveFormsModule,
-    MatAutocompleteModule,
     MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
+    AssetAutocompleteComponent,
     LinkedFilterGroupControlComponent,
     MarketDepthBookComponent
   ],
@@ -61,6 +55,11 @@ export class MarketDepthByPriceComponent implements OnInit {
       .subscribe((value) => {
         if (typeof value === 'string') {
           this.facade.updateSymbolQuery(value);
+          if (!value.trim()) {
+            this.currentSymbol = null;
+            this.facade.selectSymbol(null);
+            this.linkedFilters.publish(this.linkedFilterGroup(), this.linkedFilterSourceId, 'symbol', null);
+          }
           return;
         }
 
@@ -76,8 +75,6 @@ export class MarketDepthByPriceComponent implements OnInit {
   ngOnInit(): void {
     this.setLinkedFilterGroup(readLinkedFilterGroupFromState(this.state()));
   }
-
-  protected displaySymbol = displayDepthSymbol;
 
   protected setLinkedFilterGroup(groupId: LinkedFilterGroupId | null): void {
     if (groupId === this.linkedFilterGroup()) {
