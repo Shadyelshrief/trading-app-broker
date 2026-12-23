@@ -12,6 +12,7 @@ export interface LookupOption {
 export interface MarketLookupOption extends LookupOption {
   id?: string;
   code: string;
+  name?: string;
   timezone?: string;
 }
 
@@ -211,6 +212,7 @@ function mapMarket(market: MarketDto): MarketLookupOption | null {
   return {
     id: market.id,
     code,
+    name: market.name,
     value: code.toLowerCase(),
     label: code,
     timezone: market.timezone

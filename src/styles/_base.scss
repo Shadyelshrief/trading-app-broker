@@ -357,6 +357,36 @@ body.gl-popout-window .lm_content .order-entry__header > div:first-child:not(:on
   overflow: auto !important;
 }
 
+// Screen roots are the panel's scroll container. Their sections must keep
+// their content height instead of shrinking to fit the panel (a shrunk
+// section clips its own content and the root never overflows, so no
+// scrollbar appears). Sections that flex-grow still fill any spare space.
+.lm_content,
+.screen-dialog__content {
+  :is(
+    [class$='-page'],
+    [class$='__page'],
+    .full-market-page,
+    .market-indices,
+    .market-summary,
+    .market-depth-page,
+    .market-map-page,
+    .top-symbols,
+    .historical-top-symbols,
+    .news-announcements,
+    .charting,
+    .order-entry,
+    .order-monitoring,
+    .order-statistics,
+    .portfolio-positioning,
+    .client-search,
+    .client-information,
+    .ticker-page
+  ) > * {
+    flex-shrink: 0 !important;
+  }
+}
+
 .lm_content [class$='__header'],
 .lm_content [class$='__toolbar'],
 .lm_content [class$='__filters'],

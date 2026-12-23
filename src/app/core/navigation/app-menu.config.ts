@@ -177,6 +177,24 @@ export const APP_MENU_GROUPS: readonly NavMenuGroup[] = [
         label: 'Execution Analytics',
         icon: 'pie',
         routerLink: appRoute('/trading/order-statistics')
+      },
+      {
+        id: 'trading-negotiated-deals',
+        label: 'Negotiated deals',
+        icon: 'orders',
+        routerLink: appRoute('/trading/negotiated-deals')
+      },
+      {
+        id: 'trading-institutional-trading',
+        label: 'Institutional trading',
+        icon: 'chart',
+        routerLink: appRoute('/trading/institutional-trading')
+      },
+      {
+        id: 'trading-order-splitting',
+        label: 'Order splitting',
+        icon: 'layers',
+        routerLink: appRoute('/trading/order-splitting')
       }
     ]
   },

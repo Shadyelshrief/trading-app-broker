@@ -1,5 +1,5 @@
 import { AsyncPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, HostListener, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
 import { WorkspaceLayoutService } from '../../core/layout/workspace/workspace-layout.service';
@@ -50,26 +50,6 @@ export class ExecutionTickerComponent {
 
   constructor() {
     this.facade.start();
-  }
-
-  @HostListener('document:keydown.f1', ['$event'])
-  protected onBuyShortcut(event: KeyboardEvent): void {
-    event.preventDefault();
-    const row = this.selectedRow();
-
-    if (row) {
-      this.openOrder('buy', row);
-    }
-  }
-
-  @HostListener('document:keydown.f2', ['$event'])
-  protected onSellShortcut(event: KeyboardEvent): void {
-    event.preventDefault();
-    const row = this.selectedRow();
-
-    if (row) {
-      this.openOrder('sell', row);
-    }
   }
 
   protected selectRow(row: ExecutionTickerRow): void {

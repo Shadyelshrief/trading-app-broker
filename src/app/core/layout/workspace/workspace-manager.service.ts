@@ -34,6 +34,8 @@ export class WorkspaceManagerService {
   readonly restoreState = signal<WorkspaceRestoreState>('IDLE');
   readonly pendingPopoutCount = signal(0);
   readonly blockedPopoutCount = signal(0);
+  /** Number of external windows saved with the active workspace. */
+  readonly savedPopoutCount = signal(0);
 
   loadWorkspace(refresh = false): Observable<WorkspacePreferences[]> {
     return this.storage.load(refresh);
@@ -46,6 +48,7 @@ export class WorkspaceManagerService {
     });
 
     this.activeWorkspace = workspace;
+    this.savedPopoutCount.set(workspace?.popouts.length ?? 0);
     this.pendingPopoutCount.set(workspace?.popouts.length ?? 0);
     this.blockedPopoutCount.set(0);
     this.restoreState.set('IDLE');
@@ -72,7 +75,9 @@ export class WorkspaceManagerService {
     }).pipe(
       tap(() => {
         this.activeWorkspace = serialized;
-        this.pendingPopoutCount.set(serialized.popouts.length);
+        this.savedPopoutCount.set(serialized.popouts.length);
+        // The windows being saved are the ones already open: nothing to restore.
+        this.pendingPopoutCount.set(serialized.popouts.filter((popout) => !this.popoutService.isOpen(popout.id)).length);
         this.dirty.set(false);
       })
     );
@@ -82,46 +87,44 @@ export class WorkspaceManagerService {
     loader(workspace.mainLayout);
   }
 
+  /**
+   * Opens the saved external windows that are not open yet, in order, until
+   * the browser blocks one. Browsers allow a single pop-up per click unless
+   * pop-ups are allowed for the site, so windows that did open are kept and the
+   * rest stay pending for the next click ("Open next window").
+   *
+   * `opened` is how many saved windows are open afterwards, `blocked` how many
+   * are still waiting.
+   */
   restorePopouts(opener: WorkspacePopoutOpener): WorkspaceRestoreResult {
     const popouts = this.activeWorkspace?.popouts ?? [];
+    const countOpen = () => popouts.filter((popout) => this.popoutService.isOpen(popout.id)).length;
 
     if (this.restoreState() === 'RESTORING') {
-      return { requested: popouts.length, opened: 0, blocked: this.blockedPopoutCount() };
-    }
-
-    if (popouts.length === 0) {
-      this.restoreState.set('RESTORED');
-      this.pendingPopoutCount.set(0);
-      return { requested: 0, opened: 0, blocked: 0 };
+      return { requested: popouts.length, opened: countOpen(), blocked: this.blockedPopoutCount() };
     }
 
     this.restoreState.set('RESTORING');
-    this.blockedPopoutCount.set(0);
-
-    let opened = 0;
-    let blocked = 0;
 
     for (const popout of popouts) {
-      const result = this.popoutService.open(popout, opener);
-      if (result === 'blocked') {
-        blocked += 1;
-      } else {
-        opened += 1;
+      if (this.popoutService.isOpen(popout.id)) {
+        continue;
+      }
+
+      if (this.popoutService.open(popout, opener) === 'blocked') {
+        // This click's pop-up allowance is used up; later windows would be
+        // blocked too, so leave them for the next click.
+        break;
       }
     }
 
-    if (blocked > 0) {
-      for (const popout of popouts) {
-        this.popoutService.close(popout.id);
-      }
-      opened = 0;
-      blocked = popouts.length;
-    }
+    const opened = countOpen();
+    const remaining = popouts.length - opened;
 
-    this.blockedPopoutCount.set(blocked);
-    this.restoreState.set(blocked === 0 ? 'RESTORED' : 'FAILED');
-    this.pendingPopoutCount.set(blocked);
-    return { requested: popouts.length, opened, blocked };
+    this.blockedPopoutCount.set(remaining);
+    this.pendingPopoutCount.set(remaining);
+    this.restoreState.set(remaining === 0 ? 'RESTORED' : opened > 0 ? 'PARTIAL' : 'FAILED');
+    return { requested: popouts.length, opened, blocked: remaining };
   }
 
   openPopout(popoutId: string, opener: WorkspacePopoutOpener): boolean {

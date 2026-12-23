@@ -1,0 +1,41 @@
+<section class="cash-details">
+  <header class="cash-details__header">
+    <div>
+      <p>Cash Details</p>
+      <h3>Portfolio Cash Accounts</h3>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Currency</mat-label>
+      <mat-select [formControl]="currencyControl">
+        <mat-option value="">All currencies</mat-option>
+        @for (currency of currencyOptions(); track currency) {
+          <mat-option [value]="currency">{{ currency }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </header>
+
+  @if (displayedSummary(); as cashSummary) {
+    <section class="cash-details__summary">
+      <article><span>Total Cash Available</span><strong>{{ cashSummary.totalCashAvailable | number: '1.2-2' }}</strong></article>
+      <article><span>Total Holding Value</span><strong>{{ cashSummary.totalHoldingValue | number: '1.2-2' }}</strong></article>
+      <article><span>Total Purchasing Power</span><strong>{{ cashSummary.totalPurchasingPower | number: '1.2-2' }}</strong></article>
+      <article><span>Total Unsettled Buy</span><strong>{{ cashSummary.totalUnsettledBuy | number: '1.2-2' }}</strong></article>
+      <article><span>Total Unsettled Sell</span><strong>{{ cashSummary.totalUnsettledSell | number: '1.2-2' }}</strong></article>
+      <article><span>Total Pending Buy</span><strong>{{ cashSummary.totalPendingBuy | number: '1.2-2' }}</strong></article>
+      <article><span>Total Reserved Sell</span><strong>{{ cashSummary.totalReservedSell | number: '1.2-2' }}</strong></article>
+      <article><span>Total Limit</span><strong>{{ cashSummary.totalLimit | number: '1.2-2' }}</strong></article>
+    </section>
+  }
+
+  <div class="cash-details__grid">
+    <app-market-grid
+      [rowData]="rows()"
+      [columnDefs]="columns"
+      [marketType]="'cash-details'"
+      [stateKey]="'cash-details-grid-v1'"
+      [settings]="settings"
+    />
+  </div>
+</section>

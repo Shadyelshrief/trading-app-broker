@@ -6,6 +6,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   HostListener,
   inject,
   input,
@@ -49,6 +50,7 @@ interface MarketGridContextMenuState {
   row: MarketGridRow | null;
 }
 
+import { ScreenSelectionService } from '../../services/screen-selection.service';
 @Component({
   selector: 'app-market-grid',
   standalone: true,
@@ -60,6 +62,8 @@ interface MarketGridContextMenuState {
 export class MarketGridComponent {
   private readonly productDetails = inject(ProductDetailsDialogService);
   private readonly overlay = inject(Overlay);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly selection = inject(ScreenSelectionService);
   private readonly viewContainerRef = inject(ViewContainerRef);
   private overlayRef: OverlayRef | null = null;
 
@@ -135,7 +139,10 @@ export class MarketGridComponent {
   protected readonly loadingMessage = signal('Loading market data...');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.destroyContextMenu());
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyContextMenu();
+      this.selection.forget(this.host.nativeElement);
+    });
   }
 
   protected onGridReady(event: GridReadyEvent<any>): void {
@@ -148,6 +155,7 @@ export class MarketGridComponent {
 
   protected onRowClicked(event: RowClickedEvent<any>): void {
     if (event.data) {
+      this.selection.record(this.host.nativeElement, event.data);
       this.rowClicked.emit(event.data);
     }
   }
@@ -187,6 +195,10 @@ export class MarketGridComponent {
 
   protected onCellContextMenu(event: CellContextMenuEvent<any>): void {
     const mouseEvent = event.event instanceof MouseEvent ? event.event : null;
+
+    if (event.data) {
+      this.selection.record(this.host.nativeElement, event.data);
+    }
 
     if (!mouseEvent || this.contextMenuActions().length === 0) {
       return;
