@@ -103,11 +103,18 @@ export class TopNavigationComponent implements AfterViewInit {
     this.menuPointerOrigin = { x: event.clientX, y: event.clientY };
   }
 
+  /**
+   * A menu click docks the screen into the dashboard workspace. The launch
+   * icon next to each item (or Shift/Ctrl/Cmd + click) opens it in its own
+   * browser window instead; docked panels can also be popped out later from
+   * their tab header.
+   */
   protected openMenuItem(
     event: MouseEvent,
     route: string | undefined,
     itemId: string,
-    groupId: string
+    groupId: string,
+    target: 'workspace' | 'window' = 'workspace'
   ): void {
     const origin = this.menuPointerOrigin;
     this.menuPointerOrigin = null;
@@ -127,7 +134,13 @@ export class TopNavigationComponent implements AfterViewInit {
     this.activeGroupId.set(groupId);
     this.activeItemId.set(itemId);
     this.closeMenus();
-    this.workspace.openRouteInNewWindow(route);
+
+    if (target === 'window' || event.shiftKey || event.ctrlKey || event.metaKey) {
+      this.workspace.openRouteInNewWindow(route);
+      return;
+    }
+
+    this.workspace.openRoute(route);
   }
 
   protected onTriggerKeydown(event: KeyboardEvent, menuId: string): void {

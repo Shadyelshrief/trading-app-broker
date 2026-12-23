@@ -2,6 +2,7 @@
 
 # Compiled output
 /dist
+/release
 /tmp
 /out-tsc
 /bazel-out
@@ -30,6 +31,7 @@ yarn-error.log
 
 # Miscellaneous
 /.angular/cache
+/.codex-tmp/
 .sass-cache/
 /connect.lock
 /coverage

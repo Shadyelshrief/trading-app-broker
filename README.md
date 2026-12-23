@@ -13,6 +13,32 @@ npm start
 
 The local dev server runs on `http://localhost:4200/`.
 
+## Desktop development
+
+Run `npm run desktop:dev` to start Angular and Electron together. Frontend
+changes update in the desktop window without packaging again. You can also
+start the Angular dev server with `npm start` and, in a second terminal, run
+`npm run desktop`. The existing Angular proxy forwards
+broker API traffic to `localhost:9090` and feeder HTTP/WebSocket traffic to
+`localhost:7070`; start those services separately before testing live data.
+
+Build a Windows installer with `npm run desktop:pack`. The `.exe` is written
+to `release/` and includes the Angular interface, so it does not need `npm start`.
+An already installed `.exe` contains its older interface until you build and
+install a new package.
+By default it connects to the same local backend ports. Set `BROKER_API_URL`
+and `FEEDER_URL` before launching the installed app to use other service hosts.
+
+On a Mac, run `npm run desktop:pack:mac` to create a universal `.dmg` for Intel
+and Apple Silicon. The manual **Build macOS desktop app** GitHub Actions workflow
+can build the same artifact on a hosted Mac. Release distribution requires
+Apple code signing and notarization.
+
+In the desktop app, use **Save** to include the currently open detached windows
+in a workspace. Loading a saved workspace, including at startup, reopens those
+windows automatically with their saved positions. The browser version keeps
+its manual Restore button because browser pop-up restrictions still apply.
+
 ## Production build
 
 Run:

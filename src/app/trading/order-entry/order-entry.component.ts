@@ -1,5 +1,5 @@
 import { AsyncPipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, OnInit, inject, input } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -13,6 +13,7 @@ import { debounceTime, take, takeUntil } from 'rxjs';
 import { OrderConfirmationDialogComponent } from '../order-confirmation/order-confirmation-dialog.component';
 import { AssetAutocompleteComponent } from '../../shared/components';
 import { formatClientDisplay } from '../../shared/utils/client-display.util';
+import { hasFocusWithin } from '../../shared/utils/keyboard-shortcut.util';
 import { MarketDepthLevel } from '../../shared/utils/market-depth.mapper';
 import type { ClientOption, OrderEntryForm, OrderSide, OrderType, SymbolOption } from '../services/order.models';
 import { calculateOrderAmount, mapTakeHitType, resolveDisclosedVolume, resolveExpiryDateState } from './order-entry.mapper';
@@ -49,6 +50,7 @@ export class OrderEntryComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly vm$ = this.facade.vm$;
   protected readonly preTrade$ = this.facade.preTrade$;
   protected readonly today = new Date().toISOString().slice(0, 10);
@@ -165,8 +167,36 @@ export class OrderEntryComponent implements OnInit {
 
   @HostListener('document:keydown.f12', ['$event'])
   protected onConfirmShortcut(event: KeyboardEvent): void {
+    if (event.defaultPrevented || !hasFocusWithin(this.host.nativeElement)) {
+      return;
+    }
+
     event.preventDefault();
     this.vm$.pipe(take(1)).subscribe((vm) => this.confirmPlace(vm));
+  }
+
+  // While the user is working in this ticket, F1/F2 flip its side instead of
+  // letting the global quick-order shortcut replace it with a blank ticket.
+  @HostListener('document:keydown.f1', ['$event'])
+  protected onBuySideShortcut(event: KeyboardEvent): void {
+    this.switchSideFromShortcut(event, 'BUY');
+  }
+
+  @HostListener('document:keydown.f2', ['$event'])
+  protected onSellSideShortcut(event: KeyboardEvent): void {
+    this.switchSideFromShortcut(event, 'SELL');
+  }
+
+  private switchSideFromShortcut(event: KeyboardEvent, side: OrderSide): void {
+    if (event.defaultPrevented || !hasFocusWithin(this.host.nativeElement)) {
+      return;
+    }
+
+    event.preventDefault();
+
+    if (this.form.controls.orderSide.value !== side) {
+      this.form.controls.orderSide.setValue(side);
+    }
   }
 
   protected displayClient(value: string | ClientOption | null): string {
@@ -381,6 +411,10 @@ export class OrderEntryComponent implements OnInit {
     const context = this.state()?.context;
     const order = context?.['order'] as Record<string, unknown> | undefined;
     const side = context?.['side'];
+
+    if (side === 'buy' || side === 'sell') {
+      this.form.controls.orderSide.setValue(side === 'sell' ? 'SELL' : 'BUY');
+    }
 
     if (!order) {
       return;

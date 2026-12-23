@@ -52,6 +52,12 @@ export class WorkspacePopoutService {
     return this.idsByHandle.has(handle);
   }
 
+  /** Whether the saved popout with this id currently has an open window. */
+  isOpen(id: string): boolean {
+    const handle = this.handles.get(id);
+    return handle ? isOpen(handle) : false;
+  }
+
   isRestored(handle: BrowserPopout | WorkspacePopoutHandle): boolean {
     return this.restoredHandles.has(handle);
   }

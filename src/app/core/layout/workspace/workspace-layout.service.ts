@@ -12,12 +12,16 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import {
   BrowserPopout,
   ComponentContainer,
+  ComponentItem,
   ComponentItemConfig,
+  ContentItem,
   DragSource,
   GoldenLayout,
   LayoutConfig,
   ResolvedLayoutConfig,
   ResolvedComponentItemConfig,
+  RowOrColumn,
+  Stack,
   VirtualLayout
 } from 'golden-layout';
 import { catchError, EMPTY, finalize, of, switchMap, take, tap, timeout } from 'rxjs';
@@ -47,6 +51,7 @@ import { AnnouncementsTickerComponent } from '../../../tickers/announcements-tic
 import { OrderEntryComponent } from '../../../trading/order-entry/order-entry.component';
 import { OrderMonitoringComponent } from '../../../trading/order-monitoring/order-monitoring.component';
 import { OrderStatisticsComponent } from '../../../trading/order-statistics/order-statistics.component';
+import { AdvancedTradingComponent } from '../../../trading/advanced-trading/advanced-trading.component';
 import { PricingTickerComponent } from '../../../tickers/pricing-ticker/pricing-ticker.component';
 import { TradingTickerComponent } from '../../../tickers/trading-ticker/trading-ticker.component';
 import { ExecutionTickerComponent } from '../../../trading/execution-ticker/execution-ticker.component';
@@ -94,6 +99,9 @@ type WorkspacePanelType =
   | 'order-entry'
   | 'order-monitoring'
   | 'order-statistics'
+  | 'negotiated-deals'
+  | 'institutional-trading'
+  | 'order-splitting'
   | 'portfolio-positioning'
   | 'client-search'
   | 'client-information'
@@ -126,6 +134,9 @@ const WORKSPACE_PANEL_TYPES = [
   'order-entry',
   'order-monitoring',
   'order-statistics',
+  'negotiated-deals',
+  'institutional-trading',
+  'order-splitting',
   'portfolio-positioning',
   'client-search',
   'client-information',
@@ -176,6 +187,9 @@ const SCREEN_TYPE_ALIASES: Record<string, WorkspacePanelType> = {
   'client-search': 'client-search',
   'order-monitoring': 'order-monitoring',
   'order-monitor': 'order-monitoring',
+  'negotiated-deals': 'negotiated-deals',
+  'institutional-trading': 'institutional-trading',
+  'order-splitting': 'order-splitting',
   'portfolio-positioning': 'portfolio-positioning',
   charts: 'charts',
   chart: 'charts'
@@ -242,6 +256,9 @@ export class WorkspaceLayoutService {
     'order-entry': OrderEntryComponent,
     'order-monitoring': OrderMonitoringComponent,
     'order-statistics': OrderStatisticsComponent,
+    'negotiated-deals': AdvancedTradingComponent,
+    'institutional-trading': AdvancedTradingComponent,
+    'order-splitting': AdvancedTradingComponent,
     'portfolio-positioning': PortfolioPositioningComponent,
     'client-search': ClientSearchComponent,
     'client-information': ClientInformationComponent,
@@ -280,6 +297,8 @@ export class WorkspaceLayoutService {
   readonly restoreState = this.manager.restoreState;
   readonly pendingPopoutCount = this.manager.pendingPopoutCount;
   readonly blockedPopoutCount = this.manager.blockedPopoutCount;
+  readonly savedPopoutCount = this.manager.savedPopoutCount;
+  readonly isDesktopApp = typeof window !== 'undefined' && Boolean((window as Window & { isDesktopApp?: boolean }).isDesktopApp);
   readonly status = signal<string | null>(null);
   readonly marketStatuses = signal<WorkspaceMarketStatus[]>([]);
   readonly launcherPanels = DEFAULT_WORKSPACE_PANELS;
@@ -421,6 +440,25 @@ export class WorkspaceLayoutService {
     }
 
     this.openScreenDialog(type, panel.state);
+  }
+
+  /**
+   * Brings an already docked panel of the given screen type to the front.
+   * Returns false when no such panel is docked in this window.
+   */
+  revealDockedScreen(type: string): boolean {
+    if (this.isPopoutWindow) {
+      return false;
+    }
+
+    const item = this.findDockedComponentItem((candidate) => candidate.componentType === type);
+
+    if (!item) {
+      return false;
+    }
+
+    this.revealComponentItem(item);
+    return true;
   }
 
   private resolveScreenType(panel: { type: string; state: WorkspacePanelState }): WorkspacePanelType | null {
@@ -605,18 +643,31 @@ export class WorkspaceLayoutService {
     this.status.set(null);
     const result = this.manager.restorePopouts((popout) => this.createSavedPopout(popout));
 
-    if (result.blocked > 0) {
+    if (result.requested === 0) {
+      this.status.set('This workspace has no external windows.');
+      return;
+    }
+
+    if (result.blocked === 0) {
+      this.status.set(`Trading workspace restored with ${result.opened} external window${result.opened === 1 ? '' : 's'}.`);
+      return;
+    }
+
+    if (result.opened === 0) {
       this.error.set(
-        'No workspace windows were restored because the browser blocked one or more pop-ups. ' +
-        'Allow pop-ups for this application, then restore the workspace again.'
+        this.isDesktopApp
+          ? 'The saved windows could not be opened. Select the workspace again to retry.'
+          : 'The browser blocked the external window. Allow pop-ups for this site ' +
+            '(pop-up icon at the right of the address bar), then click Restore again.'
       );
       return;
     }
 
     this.status.set(
-      result.requested === 0
-        ? 'This workspace has no external windows.'
-        : `Trading workspace restored with ${result.opened} external window${result.opened === 1 ? '' : 's'}.`
+      this.isDesktopApp
+        ? `Opened ${result.opened} of ${result.requested} saved windows. Select the workspace again to retry the rest.`
+        : `Opened ${result.opened} of ${result.requested} external windows. Your browser opens one window per click: ` +
+          `click "Open next window" for the remaining ${result.blocked}, or allow pop-ups for this site to restore them all at once.`
     );
   }
 
@@ -791,22 +842,104 @@ export class WorkspaceLayoutService {
       return;
     }
 
-    if (!this.layout || this.openPanels.has(panel.state.route)) {
+    if (!this.layout) {
+      return;
+    }
+
+    // Already docked: bring its tab to the front instead of adding a duplicate.
+    const route = this.normalizeRoute(panel.state.route);
+    const existing = this.findDockedComponentItem((candidate) => this.componentRoute(candidate) === route);
+
+    if (existing) {
+      this.revealComponentItem(existing);
       return;
     }
 
     this.openPanels.set(panel.state.route, panel);
     this.applyMinimumItemSizeLimits();
 
-    if (this.openPanels.size > WORKSPACE_GRID_COLUMNS * VISIBLE_WORKSPACE_ROWS) {
+    const config = this.createPanelConfig(panel);
+
+    // New screens always go to the next free slot at the end of the grid.
+    // Golden Layout's own addItem() drops them into the focused/first stack,
+    // i.e. next to the first widget, which is not what the workspace wants.
+    if (!this.fillEmptyGridSlot(config)) {
       const saved = this.layout.saveLayout();
       const items = saved.root ? collectComponentConfigs(saved.root) : [];
-      this.loadGridLayout([...items, this.createPanelConfig(panel)]);
-    } else {
-      this.layout.addItem(this.createPanelConfig(panel));
+      this.loadGridLayout([...items, config]);
     }
 
     this.syncSize();
+  }
+
+  /**
+   * Places the panel in the empty placeholder that `buildWorkspaceGridRoot`
+   * leaves at the end of a half-filled last row, without reloading the
+   * layout (so the other panels keep their live state). Returns false when
+   * there is no such slot and the grid has to be rebuilt instead.
+   */
+  private fillEmptyGridSlot(config: ComponentItemConfig): boolean {
+    const root = this.layout?.rootItem;
+
+    if (!root?.isColumn) {
+      return false;
+    }
+
+    const lastRow = root.contentItems.at(-1);
+
+    if (!lastRow?.isRow) {
+      return false;
+    }
+
+    const slot = lastRow.contentItems.find(
+      (item) => (item.isRow || item.isColumn) && item.contentItems.length === 0
+    );
+
+    if (!slot) {
+      return false;
+    }
+
+    const index = lastRow.contentItems.indexOf(slot);
+    (lastRow as RowOrColumn).addItem(config, index);
+    slot.remove();
+    return true;
+  }
+
+  private findDockedComponentItem(matches: (item: ComponentItem) => boolean): ComponentItem | null {
+    const root = this.layout?.rootItem;
+
+    if (!root) {
+      return null;
+    }
+
+    const pending: ContentItem[] = [root];
+
+    while (pending.length) {
+      const item = pending.shift() as ContentItem;
+
+      if (item.isComponent && matches(item as ComponentItem)) {
+        return item as ComponentItem;
+      }
+
+      pending.push(...item.contentItems);
+    }
+
+    return null;
+  }
+
+  private componentRoute(item: ComponentItem): string | null {
+    const state = item.container.state as { route?: unknown } | undefined;
+    return typeof state?.route === 'string' ? this.normalizeRoute(state.route) : null;
+  }
+
+  private revealComponentItem(item: ComponentItem): void {
+    const stack = item.parent;
+
+    if (stack?.isStack) {
+      (stack as Stack).setActiveComponentItem(item, true, false);
+    }
+
+    (stack?.element ?? item.element).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   private loadDefaultWorkspaceLayout(): void {
@@ -1107,6 +1240,10 @@ export class WorkspaceLayoutService {
   }
 
   private applyWorkspacePreference(preference: WorkspacePreferences): void {
+    if (this.isDesktopApp) {
+      this.closeAllPopouts();
+    }
+
     this.languageId = preference.languageId || this.languageId;
     this.theme = preference.theme || this.theme;
 
@@ -1128,6 +1265,9 @@ export class WorkspaceLayoutService {
           this.loadSavedLayout(layout);
         }
       });
+      if (this.isDesktopApp && savedWorkspace.popouts.length > 0) {
+        queueMicrotask(() => this.restoreTradingWorkspace());
+      }
     }
   }
 
@@ -1390,6 +1530,18 @@ export class WorkspaceLayoutService {
           screen: 'order-statistics'
         }
       };
+    }
+
+    if (routeWithoutRoot === 'trading/negotiated-deals') {
+      return createWorkspacePanel('negotiated-deals', 'Negotiated deals', normalizedRoute);
+    }
+
+    if (routeWithoutRoot === 'trading/institutional-trading') {
+      return createWorkspacePanel('institutional-trading', 'Institutional trading', normalizedRoute);
+    }
+
+    if (routeWithoutRoot === 'trading/order-splitting') {
+      return createWorkspacePanel('order-splitting', 'Order splitting', normalizedRoute);
     }
 
     if (routeWithoutRoot === 'trading/portfolio-position' || routeWithoutRoot.startsWith('trading/portfolio-position/')) {
@@ -1688,6 +1840,14 @@ export class WorkspaceLayoutService {
 
     stripItemMinSize(next.root);
     next.openPopouts = [];
+
+    // Saved workspaces carry the header/settings of whatever build saved them
+    // (older ones have the popout button switched off). Always apply the
+    // current workspace chrome so every workspace behaves the same.
+    const current = this.createLayoutConfig(next.root ?? { type: 'column', content: [] });
+    next.settings = current.settings;
+    next.dimensions = current.dimensions;
+    next.header = current.header;
 
     return next;
   }

@@ -1,0 +1,40 @@
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-label>{{ label }}</mat-label>
+  <input
+    matInput
+    type="text"
+    [formControl]="control"
+    [matAutocomplete]="assetAutocomplete"
+    [placeholder]="placeholder"
+    [required]="required"
+  />
+
+  @if (control.value) {
+    <button
+      matSuffix
+      type="button"
+      class="asset-autocomplete__clear"
+      aria-label="Clear asset"
+      title="Clear asset"
+      (mousedown)="$event.preventDefault()"
+      (click)="clear($event)"
+    >
+      &times;
+    </button>
+  }
+
+  <mat-autocomplete
+    #assetAutocomplete="matAutocomplete"
+    [displayWith]="displayAsset"
+    (optionSelected)="assetSelected.emit($event.option.value)"
+  >
+    @for (asset of options; track trackAsset(asset)) {
+      <mat-option [value]="asset">
+        {{ assetId(asset) }} · {{ assetName(asset) }}
+        @if (assetMarket(asset)) {
+          · {{ assetMarket(asset) }}
+        }
+      </mat-option>
+    }
+  </mat-autocomplete>
+</mat-form-field>

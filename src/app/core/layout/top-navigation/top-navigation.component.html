@@ -35,40 +35,62 @@
                     <span>{{ item.label }}</span>
                   </div>
                   @for (child of item.children; track trackByItemId($index, child)) {
-                    <button
-                      #menuItem
-                      type="button"
-                      role="menuitem"
-                      class="top-navigation__item top-navigation__item--child"
-                      [class.top-navigation__item--active]="isItemActive(child.id)"
-                      [attr.data-route]="child.routerLink?.join('')"
-                      [title]="'Open ' + child.label + ' in a window, or drag it into the workspace'"
-                      (pointerdown)="beginMenuInteraction($event)"
-                      (click)="openMenuItem($event, child.routerLink?.join(''), child.id, group.id)"
-                      (keydown)="onItemKeydown($event)"
-                    >
-                      <span>{{ child.label }}</span>
-                      <span class="top-navigation__launch-icon" aria-hidden="true"></span>
-                    </button>
+                    <div class="top-navigation__item-row">
+                      <button
+                        #menuItem
+                        type="button"
+                        role="menuitem"
+                        class="top-navigation__item top-navigation__item--child"
+                        [class.top-navigation__item--active]="isItemActive(child.id)"
+                        [attr.data-route]="child.routerLink?.join('')"
+                        (pointerdown)="beginMenuInteraction($event)"
+                        (click)="openMenuItem($event, child.routerLink?.join(''), child.id, group.id)"
+                        (keydown)="onItemKeydown($event)"
+                        [title]="'Add ' + child.label + ' to the dashboard (drag to place it, Shift+click for a new window)'"
+                      >
+                        <span>{{ child.label }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        tabindex="-1"
+                        class="top-navigation__launch"
+                        [attr.aria-label]="'Open ' + child.label + ' in a new window'"
+                        [title]="'Open ' + child.label + ' in a new window'"
+                        (click)="openMenuItem($event, child.routerLink?.join(''), child.id, group.id, 'window')"
+                      >
+                        <span class="top-navigation__launch-icon" aria-hidden="true"></span>
+                      </button>
+                    </div>
                   }
                 </section>
               } @else if (item.routerLink?.length) {
-                <button
-                  #menuItem
-                  type="button"
-                  role="menuitem"
-                  class="top-navigation__item"
-                  [class.top-navigation__item--active]="isItemActive(item.id)"
-                  [attr.data-route]="item.routerLink?.join('')"
-                  [title]="'Open ' + item.label + ' in a window, or drag it into the workspace'"
-                  (pointerdown)="beginMenuInteraction($event)"
-                  (click)="openMenuItem($event, item.routerLink?.join(''), item.id, group.id)"
-                  (keydown)="onItemKeydown($event)"
-                >
-                  <app-trading-icon [name]="item.icon" />
-                  <span>{{ item.label }}</span>
-                  <span class="top-navigation__launch-icon" aria-hidden="true"></span>
-                </button>
+                <div class="top-navigation__item-row">
+                  <button
+                    #menuItem
+                    type="button"
+                    role="menuitem"
+                    class="top-navigation__item"
+                    [class.top-navigation__item--active]="isItemActive(item.id)"
+                    [attr.data-route]="item.routerLink?.join('')"
+                    (pointerdown)="beginMenuInteraction($event)"
+                    (click)="openMenuItem($event, item.routerLink?.join(''), item.id, group.id)"
+                    (keydown)="onItemKeydown($event)"
+                    [title]="'Add ' + item.label + ' to the dashboard (drag to place it, Shift+click for a new window)'"
+                  >
+                    <app-trading-icon [name]="item.icon" />
+                    <span>{{ item.label }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    tabindex="-1"
+                    class="top-navigation__launch"
+                    [attr.aria-label]="'Open ' + item.label + ' in a new window'"
+                    [title]="'Open ' + item.label + ' in a new window'"
+                    (click)="openMenuItem($event, item.routerLink?.join(''), item.id, group.id, 'window')"
+                  >
+                    <span class="top-navigation__launch-icon" aria-hidden="true"></span>
+                  </button>
+                </div>
               }
             }
           </div>
@@ -105,37 +127,61 @@
               @for (item of group.items; track trackByItemId($index, item)) {
                 @if (item.children?.length) {
                   @for (child of item.children; track trackByItemId($index, child)) {
+                    <div class="top-navigation__item-row">
+                      <button
+                        #menuItem
+                        type="button"
+                        role="menuitem"
+                        class="top-navigation__item top-navigation__item--child"
+                        [class.top-navigation__item--active]="isItemActive(child.id)"
+                        [attr.data-route]="child.routerLink?.join('')"
+                        (pointerdown)="beginMenuInteraction($event)"
+                        (click)="openMenuItem($event, child.routerLink?.join(''), child.id, group.id)"
+                        (keydown)="onItemKeydown($event)"
+                        [title]="'Add ' + child.label + ' to the dashboard (drag to place it, Shift+click for a new window)'"
+                      >
+                        <span>{{ child.label }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        tabindex="-1"
+                        class="top-navigation__launch"
+                        [attr.aria-label]="'Open ' + child.label + ' in a new window'"
+                        [title]="'Open ' + child.label + ' in a new window'"
+                        (click)="openMenuItem($event, child.routerLink?.join(''), child.id, group.id, 'window')"
+                      >
+                        <span class="top-navigation__launch-icon" aria-hidden="true"></span>
+                      </button>
+                    </div>
+                  }
+                } @else if (item.routerLink?.length) {
+                  <div class="top-navigation__item-row">
                     <button
                       #menuItem
                       type="button"
                       role="menuitem"
-                      class="top-navigation__item top-navigation__item--child"
-                      [class.top-navigation__item--active]="isItemActive(child.id)"
-                      [attr.data-route]="child.routerLink?.join('')"
+                      class="top-navigation__item"
+                      [class.top-navigation__item--active]="isItemActive(item.id)"
+                      [attr.data-route]="item.routerLink?.join('')"
                       (pointerdown)="beginMenuInteraction($event)"
-                      (click)="openMenuItem($event, child.routerLink?.join(''), child.id, group.id)"
+                      (click)="openMenuItem($event, item.routerLink?.join(''), item.id, group.id)"
                       (keydown)="onItemKeydown($event)"
+                      [title]="'Add ' + item.label + ' to the dashboard (drag to place it, Shift+click for a new window)'"
                     >
-                      <span>{{ child.label }}</span>
+                      <app-trading-icon [name]="item.icon" />
+                      <span>{{ item.label }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      tabindex="-1"
+                      class="top-navigation__launch"
+                      [attr.aria-label]="'Open ' + item.label + ' in a new window'"
+                      [title]="'Open ' + item.label + ' in a new window'"
+                      (click)="openMenuItem($event, item.routerLink?.join(''), item.id, group.id, 'window')"
+                    >
                       <span class="top-navigation__launch-icon" aria-hidden="true"></span>
                     </button>
-                  }
-                } @else if (item.routerLink?.length) {
-                  <button
-                    #menuItem
-                    type="button"
-                    role="menuitem"
-                    class="top-navigation__item"
-                    [class.top-navigation__item--active]="isItemActive(item.id)"
-                    [attr.data-route]="item.routerLink?.join('')"
-                    (pointerdown)="beginMenuInteraction($event)"
-                    (click)="openMenuItem($event, item.routerLink?.join(''), item.id, group.id)"
-                    (keydown)="onItemKeydown($event)"
-                  >
-                    <app-trading-icon [name]="item.icon" />
-                    <span>{{ item.label }}</span>
-                    <span class="top-navigation__launch-icon" aria-hidden="true"></span>
-                  </button>
+                  </div>
                 }
               }
             </section>

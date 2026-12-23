@@ -77,6 +77,13 @@ export class MarketDepthByOrderComponent implements OnInit {
 
   ngOnInit(): void {
     this.setLinkedFilterGroup(readLinkedFilterGroupFromState(this.state()));
+
+    // Opened for a specific symbol (right-click action or F5/F6 hotkey).
+    const contextSymbol = normalizeSharedSymbolOption(this.state()?.context?.['symbol']);
+
+    if (contextSymbol) {
+      this.applySymbol(contextSymbol as SymbolOption, false);
+    }
   }
 
   protected setLinkedFilterGroup(groupId: LinkedFilterGroupId | null): void {

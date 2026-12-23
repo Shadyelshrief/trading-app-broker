@@ -1,5 +1,5 @@
 import { AsyncPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, HostListener, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -17,6 +17,7 @@ import { AssetAutocompleteComponent, MarketDropdownComponent } from '../../share
 import { MarketGridComponent } from '../../shared/components/market-grid/market-grid.component';
 import type { MarketGridContextAction } from '../../shared/models/market-grid.model';
 import { formatClientDisplay } from '../../shared/utils/client-display.util';
+import { hasFocusWithin } from '../../shared/utils/keyboard-shortcut.util';
 import { OrderConfirmationDialogComponent } from '../order-confirmation/order-confirmation-dialog.component';
 import { OrderModifyDialogComponent } from '../order-modify/order-modify-dialog.component';
 import { OrderModifyDialogResult } from '../order-modify/order-modify-dialog.models';
@@ -55,6 +56,7 @@ export class OrderMonitoringComponent {
   private readonly dialog = inject(MatDialog);
   private readonly productDetails = inject(ProductDetailsDialogService);
   private readonly workspace = inject(WorkspaceLayoutService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly vm$ = this.facade.vm$;
   protected readonly columns = createOrderMonitoringColumns({
     canModify: (row) => this.facade.permissions.canModify(row.status),
@@ -127,26 +129,38 @@ export class OrderMonitoringComponent {
 
   @HostListener('document:keydown.f8', ['$event'])
   protected onOpenMonitor(event: KeyboardEvent): void {
+    if (event.defaultPrevented || !this.hasKeyboardFocus()) {
+      return;
+    }
+
     event.preventDefault();
     this.facade.search();
   }
 
   @HostListener('document:keydown.f9', ['$event'])
   protected onCancelShortcut(event: KeyboardEvent): void {
-    event.preventDefault();
     const row = this.selectedRow();
-    if (row && this.facade.permissions.canCancel(row.status)) {
-      this.confirmCancel(row);
+    if (event.defaultPrevented || !this.hasKeyboardFocus() || !row || !this.facade.permissions.canCancel(row.status)) {
+      return;
     }
+
+    event.preventDefault();
+    this.confirmCancel(row);
   }
 
   @HostListener('document:keydown.f11', ['$event'])
   protected onModifyShortcut(event: KeyboardEvent): void {
-    event.preventDefault();
     const row = this.selectedRow();
-    if (row && this.facade.permissions.canModify(row.status)) {
-      this.openModify(row);
+    if (event.defaultPrevented || !this.hasKeyboardFocus() || !row || !this.facade.permissions.canModify(row.status)) {
+      return;
     }
+
+    event.preventDefault();
+    this.openModify(row);
+  }
+
+  private hasKeyboardFocus(): boolean {
+    return hasFocusWithin(this.host.nativeElement);
   }
 
   protected displayClient(value: string | ClientOption | null): string {

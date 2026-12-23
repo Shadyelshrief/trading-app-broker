@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11182c">
+  <title>KCommand | Trading workspace</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="embedded-theme.css">
+  <script src="trading.js" defer></script>
+  <script src="vwap.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-cross" viewBox="0 0 24 24"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-5 4 2 5-6"/><path d="M17 6h3v3"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><path d="M4 12h5a4 4 0 0 0 4-4V7a2 2 0 0 1 2-2h5m-4-4 4 4-4 4M9 12a4 4 0 0 1 4 4v1a2 2 0 0 0 2 2h5m-4-4 4 4-4 4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m13 6 5 5M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-in" viewBox="0 0 24 24"><path d="M6 6l12 12m-8 0h8v-8"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M6 18 18 6m-8 0h8v8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 14h8m-8 3h5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#deals" aria-label="KCommand trading home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>KCommand<small>TRADING WORKSPACE</small></span>
+      </a>
+      <nav class="nav" aria-label="Trading workspace">
+        <p>EXECUTION</p>
+        <a href="#deals" data-nav="deals" aria-current="page"><svg class="icon"><use href="#i-cross"/></svg><span>Negotiated deals</span></a>
+        <a href="#institutional" data-nav="institutional"><svg class="icon"><use href="#i-chart"/></svg><span>Institutional trading</span></a>
+        <a href="#splitting" data-nav="splitting"><svg class="icon"><use href="#i-split"/></svg><span>Order splitting</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <span class="desk-icon" aria-hidden="true">KC</span>
+        <div><strong>Trading desk</strong><small>Demo workspace</small></div>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Trading</span><svg class="icon"><use href="#i-chevron"/></svg><strong id="current-page">Negotiated deals</strong></div>
+        <div class="topbar-meta"><span class="venues">DFM <span>·</span> ADX</span><span class="demo-pill"><i></i> Demo mode</span></div>
+      </header>
+      <main>
+        <section id="page-deals" aria-labelledby="deals-heading">
+          <div class="page-heading">
+            <div><h1 id="deals-heading">Negotiated deals</h1><p>Book agreed buy and sell orders as a matched deal.</p></div>
+            <a class="button secondary" href="negotiated-deals-template.csv" download><svg class="icon"><use href="#i-download"/></svg>CSV template</a>
+          </div>
+          <div class="tabbar" role="tablist" aria-label="Deal entry method">
+            <button id="tab-manual" role="tab" aria-controls="panel-manual" aria-selected="true" type="button"><svg class="icon"><use href="#i-edit"/></svg>Manual entry</button>
+            <button id="tab-upload" role="tab" aria-controls="panel-upload" aria-selected="false" tabindex="-1" type="button"><svg class="icon"><use href="#i-upload"/></svg>CSV upload</button>
+          </div>
+          <div id="panel-manual" class="columns" role="tabpanel" aria-labelledby="tab-manual">
+            <form id="deal-form" class="card ticket" autocomplete="off">
+              <div class="card-heading"><div class="section-icon"><svg class="icon"><use href="#i-cross"/></svg></div><div><h2>Deal ticket</h2><p>Shared trade terms and counterparty accounts</p></div></div>
+              <div class="ticket-body">
+                <div class="field-grid">
+                  <label>Venue<select name="venue" data-venue><option value="DFM">DFM · Dubai Financial Market</option><option value="ADX">ADX · Abu Dhabi Securities Exchange</option></select></label>
+                  <label>Instrument<select name="symbol" data-symbol required><option value="EMAAR">EMAAR · Emaar Properties</option><option value="DEWA">DEWA · Dubai Electricity &amp; Water</option><option value="DIB">DIB · Dubai Islamic Bank</option><option value="SALIK">SALIK · Salik Company</option><option value="TALABAT">TALABAT · Talabat</option></select></label>
+                  <label>Quantity<div class="input-unit"><input name="quantity" inputmode="numeric" type="number" min="1" max="1000000000" step="1" value="25000" required><span>shares</span></div></label>
+                  <label>Agreed price<div class="input-unit"><input name="price" inputmode="decimal" type="number" min="0.001" max="100000000" step="0.001" value="12.80" required><span>AED</span></div></label>
+                </div>
+                <div class="field-grid legs">
+                  <label class="leg buy-leg"><span class="leg-title"><svg class="icon"><use href="#i-in"/></svg>Buy leg</span><span>Buyer account</span><input name="buyer" value="INST-1001" placeholder="Account ID" maxlength="64" required></label>
+                  <label class="leg sell-leg"><span class="leg-title"><svg class="icon"><use href="#i-out"/></svg>Sell leg</span><span>Seller account</span><input name="seller" value="INST-2004" placeholder="Account ID" maxlength="64" required></label>
+                </div>
+                <p class="form-error" id="deal-error" role="alert" hidden></p>
+              </div>
+              <div class="card-footer"><span class="footer-note"><svg class="icon"><use href="#i-info"/></svg>Both legs book together.</span><button class="button primary" type="submit">Book deal<svg class="icon"><use href="#i-arrow"/></svg></button></div>
+            </form>
+            <aside class="card deal-preview" aria-labelledby="preview-heading">
+              <div class="preview-top">
+                <div><div class="preview-kicker">DEAL PREVIEW</div><h2 id="preview-heading">Gross deal value</h2></div>
+                <div class="preview-icon"><svg class="icon"><use href="#i-cross"/></svg></div>
+                <div class="value"><span>AED</span><strong id="deal-value">320,000.00</strong></div>
+              </div>
+              <div class="preview-body">
+                <dl class="facts"><div><dt>Instrument</dt><dd id="deal-instrument">EMAAR <span>·</span> DFM</dd></div><div><dt>Matched quantity</dt><dd id="deal-quantity">25,000 shares</dd></div><div><dt>Price per share</dt><dd id="deal-price">AED 12.80</dd></div></dl>
+                <div class="preview-legs">
+                  <div><span class="pill buy">BUY</span><strong id="deal-buyer">INST-1001</strong></div>
+                  <div><span class="pill sell">SELL</span><strong id="deal-seller">INST-2004</strong></div>
+                </div>
+              </div>
+            </aside>
+          </div>
+          <div id="panel-upload" role="tabpanel" aria-labelledby="tab-upload" hidden>
+            <div class="columns">
+              <section class="card ticket" aria-labelledby="upload-heading">
+                <div class="card-heading"><div class="section-icon"><svg class="icon"><use href="#i-upload"/></svg></div><div><h2 id="upload-heading">Upload negotiated deals</h2><p>Preview each row before you book the batch.</p></div></div>
+                <div class="ticket-body">
+                  <div class="drop-zone" id="drop-zone">
+                    <div class="drop-icon"><svg class="icon"><use href="#i-file"/></svg></div>
+                    <strong>Drop your CSV here</strong>
+                    <p>Up to 500 deals and 1 MB per file</p>
+                    <button class="button secondary" type="button" id="choose-file">Choose file</button>
+                    <input type="file" id="csv-file" accept=".csv,text/csv" hidden>
+                  </div>
+                  <div id="file-status" class="file-status" aria-live="polite" hidden><svg class="icon"><use href="#i-file"/></svg><span id="file-name"></span><button class="icon-button" id="clear-file" type="button" aria-label="Remove file"><svg class="icon"><use href="#i-close"/></svg></button></div>
+                  <p class="form-error" id="upload-error" role="alert" hidden></p>
+                </div>
+              </section>
+              <aside class="card">
+                <div class="card-heading"><div class="section-icon"><svg class="icon"><use href="#i-file"/></svg></div><div><h2>CSV format</h2><p>One matched deal per row</p></div></div>
+                <div class="ticket-body"><p class="guidance">Use an available venue and instrument, an AED price per share, and a different account ID for each side.</p><div class="field-tags"><code>venue</code><code>symbol</code><code>quantity</code><code>price</code><code>buyer_account</code><code>seller_account</code></div></div>
+              </aside>
+            </div>
+            <section class="card data-card" id="import-preview" aria-labelledby="import-heading" hidden>
+              <div class="data-heading"><div><h2 id="import-heading">Upload preview</h2><p id="import-summary" aria-live="polite"></p></div><button class="button primary" id="book-import" type="button" disabled>Book deals<svg class="icon"><use href="#i-arrow"/></svg></button></div>
+              <div class="table-scroll"><table><thead><tr><th scope="col">CSV row</th><th scope="col">Instrument</th><th scope="col">Buyer</th><th scope="col">Seller</th><th scope="col" class="numeric">Quantity</th><th scope="col" class="numeric">Price</th><th scope="col">Validation</th></tr></thead><tbody id="import-rows"></tbody></table></div>
+            </section>
+          </div>
+          <section class="card data-card" aria-labelledby="deals-activity-heading">
+            <div class="data-heading"><div><h2 id="deals-activity-heading">Recent deals</h2><p>Matched orders booked in this workspace</p></div><span class="count" id="deal-count">3 deals</span></div>
+            <div class="table-scroll"><table><thead><tr><th scope="col">Deal reference</th><th scope="col">Instrument</th><th scope="col" class="numeric">Quantity</th><th scope="col" class="numeric">Gross value</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Details</span></th></tr></thead><tbody id="deals-rows"></tbody></table></div>
+            <button class="show-more" id="deals-more" type="button" hidden></button>
+          </section>
+        </section>
+        <section id="page-institutional" aria-labelledby="institutional-heading" hidden>
+          <div class="page-heading">
+            <div><h1 id="institutional-heading">Institutional trading</h1><p>Configure an algorithm and preview its planned execution.</p></div>
+            <a class="button secondary" href="#splitting"><svg class="icon"><use href="#i-split"/></svg>Order splitting</a>
+          </div>
+          <div class="columns institutional-columns">
+            <form class="card ticket" id="algo-form" autocomplete="off">
+              <div class="card-heading"><div class="section-icon"><svg class="icon"><use href="#i-chart"/></svg></div><div><h2>Institutional order</h2><p>Parent order and execution parameters</p></div></div>
+              <div class="ticket-body">
+                <fieldset><legend>Execution strategy</legend><div class="strategy-options">
+                  <label><input type="radio" name="strategy" value="TWAP" checked><span><strong>TWAP</strong><small>Time weighted</small></span></label>
+                  <label><input type="radio" name="strategy" value="VWAP"><span><strong>VWAP</strong><small>Volume weighted</small></span></label>
+                  <label><input type="radio" name="strategy" value="POV"><span><strong>POV</strong><small>Participation</small></span></label>
+                </div></fieldset>
+                <h3 class="algo-section-heading" data-vwap hidden>Core order fields</h3>
+                <div class="field-grid algo-fields">
+                  <label>Venue<select name="venue" data-venue><option value="DFM">DFM · Dubai Financial Market</option><option value="ADX">ADX · Abu Dhabi Securities Exchange</option></select></label>
+                  <label>Instrument<select name="symbol" data-symbol required></select></label>
+                  <fieldset><legend>Side</legend><div class="side-options"><label><input type="radio" name="side" value="BUY" checked><span>Buy</span></label><label><input type="radio" name="side" value="SELL"><span>Sell</span></label></div></fieldset>
+                  <label>Parent quantity<div class="input-unit"><input name="quantity" type="number" inputmode="numeric" min="1" max="1000000000" step="1" value="60000" required><span>shares</span></div></label>
+                  <label data-relative-time>Duration<div class="input-unit"><input name="duration" type="number" inputmode="numeric" min="1" max="1440" step="1" value="60" required><span>min</span></div></label>
+                  <label data-relative-time>Interval<div class="input-unit"><input name="interval" type="number" inputmode="numeric" min="1" max="1440" step="1" value="10" required><span>min</span></div></label>
+                  <label data-pov hidden>Participation rate<div class="input-unit"><input name="rate" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" value="15" disabled required><span>%</span></div></label>
+                  <label data-pov hidden>Projected market volume<div class="input-unit"><input name="marketVolume" type="number" inputmode="numeric" min="1" max="1000000000" step="1" value="300000" disabled required><span>shares</span></div></label>
+                  <label data-vwap hidden>Order type<select name="orderType" disabled><option value="Market">Market</option><option value="Limit">Limit</option></select></label>
+                  <label data-vwap-limit hidden>Limit price<div class="input-unit"><input name="limitPrice" type="number" inputmode="decimal" min="0.001" max="100000000" step="0.001" placeholder="8.60" disabled required><span>AED</span></div></label>
+                  <label data-vwap hidden>Account / portfolio<input name="portfolio" maxlength="64" value="Fund A" disabled required></label>
+                  <label data-vwap hidden>Currency<input name="currency" value="AED" readonly disabled></label>
+                </div>
+                <section class="algo-section" aria-labelledby="vwap-settings-heading" data-vwap hidden>
+                  <div class="algo-section-title"><h3 id="vwap-settings-heading">VWAP parameters</h3><button class="button secondary small" id="load-vwap-example" type="button">Load example</button></div>
+                  <fieldset><legend>Time window <span class="legend-note">UAE time</span></legend><div class="field-grid">
+                    <label>Start time<input name="startTime" type="time" min="10:00" max="15:00" aria-describedby="vwap-time-hint"></label>
+                    <label>End time<input name="endTime" type="time" min="10:00" max="15:00" aria-describedby="vwap-time-hint"></label>
+                  </div><p class="field-hint" id="vwap-time-hint">Blanks default to 10:00–15:00. The preview skips the closing auction.</p></fieldset>
+                  <fieldset><legend>Participation and urgency</legend><div class="field-grid">
+                    <label>Max participation<div class="input-unit"><input name="maxParticipation" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" value="20" required><span>%</span></div></label>
+                    <label>Min participation target<div class="input-unit"><input name="minParticipation" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="Optional"><span>%</span></div></label>
+                    <label>Urgency<select name="urgency"><option>Low</option><option selected>Medium</option><option>High</option></select></label>
+                  </div></fieldset>
+                  <fieldset><legend>Benchmark controls</legend><div class="field-grid">
+                    <label>Volume profile<select name="profile"><option value="Historical">Historical (sample)</option><option value="Real-time">Real-time (simulated)</option></select></label>
+                    <label>Allow crossing / dark liquidity<select name="crossing"><option value="no">No</option><option value="yes">Yes</option></select></label>
+                    <label>Max adverse price vs VWAP<div class="input-unit"><input name="benchmarkCap" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="Optional"><span>%</span></div></label>
+                  </div></fieldset>
+                  <fieldset><legend>Completion rules</legend><div class="field-grid">
+                    <label>Must complete<select name="mustComplete" aria-describedby="completion-hint"><option value="no">No</option><option value="yes">Yes</option></select></label>
+                    <label>Allow overnight / multi-day<select name="carry"><option value="no">No</option><option value="yes">Yes</option></select></label>
+                    <label data-vwap-carry hidden>Maximum sessions<input name="sessions" type="number" inputmode="numeric" min="2" max="5" step="1" value="2" disabled required></label>
+                  </div><p class="field-hint" id="completion-hint">Must complete increases urgency near the end of each window, within price and participation limits.</p></fieldset>
+                </section>
+                <section class="algo-section" aria-labelledby="vwap-risk-heading" data-vwap hidden>
+                  <h3 id="vwap-risk-heading">Risk controls</h3>
+                  <div class="field-grid algo-fields">
+                    <label>Max child clip size<div class="input-unit"><input name="clipSize" type="number" inputmode="numeric" min="1" max="1000000000" step="1" value="5000" required><span>shares</span></div></label>
+                    <label>Max deviation from arrival<div class="input-unit"><input name="arrivalCap" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="Optional"><span>%</span></div></label>
+                    <label data-vwap-limit hidden>Limit price discretion<div class="input-unit"><input name="discretion" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="Optional" aria-describedby="discretion-hint" disabled><span>%</span></div></label>
+                  </div>
+                  <p class="field-hint" id="discretion-hint" data-vwap-limit hidden>A positive discretion widens the limit. The preview shows the effective limit.</p>
+                </section>
+                <p class="form-error" id="algo-error" role="alert" hidden></p>
+              </div>
+              <div class="card-footer"><span class="footer-note"><svg class="icon"><use href="#i-info"/></svg>Uses simulated market data.</span><button class="button primary" type="submit">Queue order<svg class="icon"><use href="#i-arrow"/></svg></button></div>
+            </form>
+            <aside class="card ticket execution-preview" aria-labelledby="execution-heading">
+              <div class="card-heading"><div class="section-icon"><svg class="icon"><use href="#i-chart"/></svg></div><div><h2 id="execution-heading">Execution preview</h2><p id="strategy-caption"></p></div></div>
+              <div class="ticket-body execution-body">
+                <dl class="execution-metrics"><div><dt>Planned quantity</dt><dd id="execution-quantity">60,000</dd></div><div><dt>Intervals</dt><dd id="execution-slices">6</dd></div><div><dt>Unallocated</dt><dd id="execution-open">0</dd></div></dl>
+                <dl class="facts vwap-preview-facts" id="vwap-preview-facts" hidden></dl>
+                <div class="execution-chart" id="execution-chart" aria-hidden="true"></div>
+                <p class="chart-caption" id="chart-caption">Shares per interval</p>
+                <p class="strategy-notice" id="strategy-notice" hidden></p>
+                <button class="button secondary small" type="button" id="schedule-button">View schedule<svg class="icon"><use href="#i-chevron"/></svg></button>
+              </div>
+            </aside>
+          </div>
+          <section class="card data-card" aria-labelledby="algo-activity-heading">
+            <div class="data-heading"><div><h2 id="algo-activity-heading">Order queue</h2><p>Institutional orders saved in this workspace</p></div><span class="count" id="algo-count"></span></div>
+            <div class="table-scroll"><table><thead><tr><th scope="col">Order reference</th><th scope="col">Instrument</th><th scope="col">Strategy</th><th scope="col">Side</th><th scope="col" class="numeric">Quantity</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Order actions</span></th></tr></thead><tbody id="algo-rows"></tbody></table></div>
+            <button class="show-more" id="algo-more" type="button" hidden></button>
+          </section>
+        </section>
+        <section id="page-splitting" aria-labelledby="splitting-heading" hidden>
+          <div class="page-heading"><div><h1 id="splitting-heading">Order splitting</h1><p>Allocate a parent order to smaller child orders.</p></div></div>
+          <div class="columns">
+            <form class="card ticket" id="split-form" autocomplete="off">
+              <div class="card-heading"><div class="section-icon"><svg class="icon"><use href="#i-split"/></svg></div><div><h2>Split ticket</h2><p>Choose a parent order and set its allocation.</p></div></div>
+              <div class="ticket-body split-body">
+                <label>Parent order<select name="parent" id="split-parent"></select></label>
+                <div class="field-grid">
+                  <label>Venue<select name="venue" data-venue><option value="DFM">DFM · Dubai Financial Market</option><option value="ADX">ADX · Abu Dhabi Securities Exchange</option></select></label>
+                  <label>Instrument<select name="symbol" data-symbol required></select></label>
+                  <fieldset><legend>Side</legend><div class="side-options"><label><input type="radio" name="side" value="BUY" checked><span>Buy</span></label><label><input type="radio" name="side" value="SELL"><span>Sell</span></label></div></fieldset>
+                  <label>Parent quantity<div class="input-unit"><input name="quantity" type="number" inputmode="numeric" min="1" max="1000000000" step="1" value="25000" required><span>shares</span></div></label>
+                  <label>Allocation method<select name="method"><option value="equal">Equal size</option><option value="custom">Custom quantities</option></select></label>
+                  <label>Child orders<input name="count" type="number" inputmode="numeric" min="2" max="100" step="1" value="4" required></label>
+                </div>
+                <p class="form-error" id="split-error" role="alert" hidden></p>
+              </div>
+              <div class="card-footer"><span class="footer-note"><svg class="icon"><use href="#i-info"/></svg>Allocations must equal the parent quantity.</span><button class="button primary" type="submit">Create child orders<svg class="icon"><use href="#i-arrow"/></svg></button></div>
+            </form>
+            <section class="card ticket" aria-labelledby="allocation-heading">
+              <div class="card-heading"><div class="section-icon"><svg class="icon"><use href="#i-split"/></svg></div><div><h2 id="allocation-heading">Child allocation</h2><p id="split-instrument"></p></div></div>
+              <div class="ticket-body allocation-body">
+                <dl class="execution-metrics"><div><dt>Parent shares</dt><dd id="split-quantity"></dd></div><div><dt>Allocated</dt><dd id="split-allocated"></dd></div><div><dt>Remaining</dt><dd id="split-remaining"></dd></div></dl>
+                <div class="progress" id="split-progress" role="progressbar" aria-label="Parent order allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div>
+                <div class="table-scroll allocation-scroll"><table><thead><tr><th scope="col">Child</th><th scope="col" class="numeric">Shares</th><th scope="col" class="numeric">% of parent</th></tr></thead><tbody id="allocation-rows"></tbody></table></div>
+              </div>
+            </section>
+          </div>
+          <section class="card data-card" aria-labelledby="split-activity-heading">
+            <div class="data-heading"><div><h2 id="split-activity-heading">Recent splits</h2><p>Parent orders and their saved child allocations</p></div><span class="count" id="split-count"></span></div>
+            <div class="table-scroll"><table><thead><tr><th scope="col">Parent reference</th><th scope="col">Instrument</th><th scope="col">Side</th><th scope="col" class="numeric">Quantity</th><th scope="col" class="numeric">Child orders</th><th scope="col">Method</th><th scope="col"><span class="sr-only">Details</span></th></tr></thead><tbody id="split-rows"></tbody></table></div>
+            <button class="show-more" id="split-more" type="button" hidden></button>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div id="notifications" class="notifications" role="status" aria-live="polite"></div>
+  <dialog id="detail-dialog" aria-labelledby="detail-title">
+    <div class="dialog-heading"><div><h2 id="detail-title"></h2><p id="detail-description"></p></div><button type="button" class="icon-button" id="close-dialog" aria-label="Close details" autofocus><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div id="detail-body" class="dialog-body"></div>
+  </dialog>
+</body>
+</html>

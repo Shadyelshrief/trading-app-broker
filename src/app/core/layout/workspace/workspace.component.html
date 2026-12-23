@@ -12,11 +12,19 @@
     </div>
   }
 
-  @if (workspace.pendingPopoutCount() > 0) {
+  @if (workspace.pendingPopoutCount() > 0 && !workspace.isDesktopApp) {
     <aside class="workspace-shell__restore" aria-live="polite">
       <div>
-        <strong>Your workspace includes {{ workspace.pendingPopoutCount() }} external window{{ workspace.pendingPopoutCount() === 1 ? '' : 's' }}.</strong>
-        <span> Restore them from one explicit browser action.</span>
+        @if (workspace.restoreState() === 'PARTIAL') {
+          <strong>
+            {{ workspace.savedPopoutCount() - workspace.pendingPopoutCount() }} of {{ workspace.savedPopoutCount() }}
+            external windows open.
+          </strong>
+          <span> Your browser opens one window per click. Allow pop-ups for this site to open them all at once.</span>
+        } @else {
+          <strong>Your workspace includes {{ workspace.pendingPopoutCount() }} external window{{ workspace.pendingPopoutCount() === 1 ? '' : 's' }}.</strong>
+          <span> Click restore to reopen {{ workspace.pendingPopoutCount() === 1 ? 'it' : 'them' }}.</span>
+        }
       </div>
       <div class="workspace-shell__restore-actions">
         <button
@@ -24,7 +32,17 @@
           [disabled]="workspace.restoreState() === 'RESTORING'"
           (click)="workspace.restoreTradingWorkspace()"
         >
-          {{ workspace.restoreState() === 'PARTIAL' || workspace.restoreState() === 'FAILED' ? 'Retry Restore' : 'Restore Trading Workspace' }}
+          @switch (workspace.restoreState()) {
+            @case ('PARTIAL') {
+              Open next window ({{ workspace.savedPopoutCount() - workspace.pendingPopoutCount() + 1 }} of {{ workspace.savedPopoutCount() }})
+            }
+            @case ('FAILED') {
+              Retry Restore
+            }
+            @default {
+              Restore Trading Workspace
+            }
+          }
         </button>
         @if (workspace.restoreState() === 'PARTIAL' || workspace.restoreState() === 'FAILED') {
           <button type="button" class="workspace-shell__secondary" (click)="workspace.continueWithMainWindow()">

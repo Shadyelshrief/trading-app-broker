@@ -61,21 +61,42 @@ describe('WorkspaceManagerService', () => {
     expect(storage.save).toHaveBeenCalled();
   });
 
-  it('rolls back every restored window when the browser blocks any saved popout', () => {
-    service.deserializePreference(preference([savedPopout('POP-1'), savedPopout('POP-2')]));
-    let calls = 0;
+  it('keeps windows that opened and leaves the rest for the next click when the browser blocks', () => {
+    service.deserializePreference(preference([savedPopout('POP-1'), savedPopout('POP-2'), savedPopout('POP-3')]));
+    let allowance = 1;
     const close = jasmine.createSpy('close');
-    const opener = () => {
-      calls += 1;
-      if (calls === 2) {
+    const opener = jasmine.createSpy('opener').and.callFake(() => {
+      if (allowance === 0) {
         throw new Error('blocked');
       }
+      allowance -= 1;
       return createHandle(close);
+    });
+
+    // First click: the browser allows one pop-up.
+    expect(service.restorePopouts(opener)).toEqual({ requested: 3, opened: 1, blocked: 2 });
+    expect(opener).toHaveBeenCalledTimes(2);
+    expect(close).not.toHaveBeenCalled();
+    expect(service.getRestoreState()).toBe('PARTIAL');
+    expect(service.pendingPopoutCount()).toBe(2);
+
+    // Each further click opens the next window without reopening earlier ones.
+    allowance = 1;
+    expect(service.restorePopouts(opener)).toEqual({ requested: 3, opened: 2, blocked: 1 });
+    allowance = 1;
+    expect(service.restorePopouts(opener)).toEqual({ requested: 3, opened: 3, blocked: 0 });
+    expect(service.getRestoreState()).toBe('RESTORED');
+    expect(service.pendingPopoutCount()).toBe(0);
+    expect(popoutService.activeCount()).toBe(3);
+  });
+
+  it('reports a failed restore when the browser blocks the first window', () => {
+    service.deserializePreference(preference([savedPopout('POP-1'), savedPopout('POP-2')]));
+    const opener = () => {
+      throw new Error('blocked');
     };
 
     expect(service.restorePopouts(opener)).toEqual({ requested: 2, opened: 0, blocked: 2 });
-    expect(close).toHaveBeenCalledTimes(1);
-    expect(popoutService.activeCount()).toBe(0);
     expect(service.getRestoreState()).toBe('FAILED');
     expect(service.pendingPopoutCount()).toBe(2);
   });
