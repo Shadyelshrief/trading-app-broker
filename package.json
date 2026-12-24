@@ -8,7 +8,7 @@
     "desktop": "electron .",
     "desktop:dev": "node electron/dev.cjs",
     "desktop:pack": "npm run build && electron-builder --win nsis",
-    "desktop:pack:mac": "npm run build && electron-builder --mac dmg --universal",
+    "desktop:pack:mac": "npm run build && electron-builder --mac dmg --universal --publish never",
     "build": "ng build",
     "generate-api": "rimraf ./src/app/api/generated && openapi-generator-cli generate -g typescript-angular -i ./b1.yaml -o ./src/app/api/generated --additional-properties=ngVersion=18.0.0,providedInRoot=true,serviceSuffix=Service,fileNaming=kebab-case,stringEnums=true,enumPropertyNaming=PascalCase,useSingleRequestParameter=true,modelPropertyNaming=camelCase",
     "watch": "ng build --watch --configuration development",
