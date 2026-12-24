@@ -24,6 +24,18 @@ interface RememberedLogin {
   password: string;
 }
 
+interface DesktopCredentials {
+  load(): Promise<RememberedLogin | null>;
+  save(credentials: RememberedLogin): Promise<void>;
+  clear(): Promise<void>;
+}
+
+function desktopCredentials(): DesktopCredentials | undefined {
+  return typeof window === 'undefined'
+    ? undefined
+    : (window as Window & { desktopCredentials?: DesktopCredentials }).desktopCredentials;
+}
+
 @Component({
   selector: 'app-login-page',
   standalone: true,
@@ -89,8 +101,12 @@ export class LoginPageComponent {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
-        next: (response) => {
-          this.persistRememberedCredentials(username, password, rememberPassword);
+        next: async (response) => {
+          try {
+            await this.persistRememberedCredentials(username, password, rememberPassword);
+          } catch {
+            this.snackBar.open('Could not save your password on this device.', 'Dismiss', { duration: 5000 });
+          }
 
           if (response.warningMessage) {
             this.snackBar.open(response.warningMessage, 'Dismiss', { duration: 5000 });
@@ -118,8 +134,22 @@ export class LoginPageComponent {
       });
   }
 
-  private restoreRememberedCredentials(): void {
+  private async restoreRememberedCredentials(): Promise<void> {
     if (typeof window === 'undefined') {
+      return;
+    }
+
+    const desktop = desktopCredentials();
+    if (desktop) {
+      window.localStorage.removeItem(REMEMBERED_LOGIN_STORAGE_KEY);
+      try {
+        const remembered = await desktop.load();
+        if (remembered && !this.form.controls.username.value && !this.form.controls.password.value) {
+          this.form.patchValue({ ...remembered, rememberPassword: true });
+        }
+      } catch {
+        this.feedback.set({ type: 'error', text: 'Could not load the saved password on this device.' });
+      }
       return;
     }
 
@@ -144,8 +174,18 @@ export class LoginPageComponent {
     }
   }
 
-  private persistRememberedCredentials(username: string, password: string, rememberPassword: boolean): void {
+  private async persistRememberedCredentials(username: string, password: string, rememberPassword: boolean): Promise<void> {
     if (typeof window === 'undefined') {
+      return;
+    }
+
+    const desktop = desktopCredentials();
+    if (desktop) {
+      if (rememberPassword) {
+        await desktop.save({ username, password });
+      } else {
+        await desktop.clear();
+      }
       return;
     }
 

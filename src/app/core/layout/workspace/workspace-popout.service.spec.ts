@@ -38,6 +38,59 @@ describe('WorkspacePopoutService', () => {
     expect(child.resizeTo).toHaveBeenCalledWith(900, 640);
   });
 
+  it('captures each moved popout at its current position and size', () => {
+    const first = createHandle();
+    const second = createHandle();
+    service.register(first, 'FIRST');
+    service.register(second, 'SECOND');
+    Object.assign(first.getWindow(), { screenX: 240, screenY: 180, outerWidth: 1050, outerHeight: 730 });
+    Object.assign(second.getWindow(), { screenX: 1920, screenY: 90, outerWidth: 840, outerHeight: 620 });
+
+    expect(service.capture().map(({ id, geometry }) => ({ id, geometry }))).toEqual([
+      { id: 'FIRST', geometry: { left: 240, top: 180, width: 1050, height: 730 } },
+      { id: 'SECOND', geometry: { left: 1920, top: 90, width: 840, height: 620 } }
+    ]);
+  });
+
+  it('preserves a saved second-monitor position in the desktop app', () => {
+    const desktopWindow = window as Window & { isDesktopApp?: boolean };
+    const previous = desktopWindow.isDesktopApp;
+    desktopWindow.isDesktopApp = true;
+    try {
+      const handle = createHandle();
+      service.open({ ...savedPopout(), geometry: { left: 1920, top: 90, width: 840, height: 620 } }, () => handle);
+      expect(handle.getWindow().moveTo).toHaveBeenCalledWith(1920, 90);
+      expect(handle.getWindow().resizeTo).toHaveBeenCalledWith(840, 620);
+    } finally {
+      desktopWindow.isDesktopApp = previous;
+    }
+  });
+
+  it('reapplies saved bounds through Electron after the child window loads', () => {
+    const desktopWindow = window as Window & { isDesktopApp?: boolean };
+    const previous = desktopWindow.isDesktopApp;
+    desktopWindow.isDesktopApp = true;
+    try {
+      const handle = createHandle();
+      const child = handle.getWindow();
+      let onLoad: EventListenerOrEventListenerObject | undefined;
+      const setBounds = jasmine.createSpy('setBounds').and.resolveTo();
+      Object.assign(child, {
+        addEventListener: (_event: string, listener: EventListenerOrEventListenerObject) => { onLoad = listener; }
+      });
+      const popout = { ...savedPopout(), geometry: { left: -47, top: 0, width: 960, height: 516 } };
+
+      service.open(popout, () => handle);
+      expect(child.moveTo).toHaveBeenCalledWith(-47, 0);
+      Object.assign(child, { desktopWindow: { setBounds } });
+      expect(typeof onLoad).toBe('function');
+      (onLoad as EventListener)(new Event('load'));
+      expect(setBounds).toHaveBeenCalledWith(popout.geometry);
+    } finally {
+      desktopWindow.isDesktopApp = previous;
+    }
+  });
+
   it('focuses an existing saved popout instead of creating a duplicate', () => {
     const handle = createHandle();
     const opener = jasmine.createSpy('opener').and.returnValue(handle);

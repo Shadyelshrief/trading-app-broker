@@ -18,7 +18,7 @@ const contentTypes = {
   '.woff2': 'font/woff2'
 };
 
-async function startDesktopServer({ assetsDir, brokerUrl, feederUrl }) {
+async function startDesktopServer({ assetsDir, brokerUrl, feederUrl, port = 0 }) {
   const root = path.resolve(assetsDir);
   const proxy = httpProxy.createProxyServer({ changeOrigin: true, ws: true });
   proxy.on('error', (_error, _request, response) => {
@@ -89,7 +89,7 @@ async function startDesktopServer({ assetsDir, brokerUrl, feederUrl }) {
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(port, '127.0.0.1', resolve);
   });
 
   return {

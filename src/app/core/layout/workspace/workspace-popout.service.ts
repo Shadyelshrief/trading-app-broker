@@ -175,13 +175,39 @@ function isOpen(handle: WorkspacePopoutHandle): boolean {
 }
 
 function applyGeometry(childWindow: Window, geometry: SavedWorkspacePopout['geometry']): void {
-  try {
-    if (geometry.left !== undefined && geometry.top !== undefined) {
-      childWindow.moveTo(geometry.left, geometry.top);
+  const desktop = childWindow as Window & {
+    desktopWindow?: { setBounds(bounds: SavedWorkspacePopout['geometry']): Promise<void> };
+  };
+  const applyNativeBounds = (): boolean => {
+    if (!desktop.desktopWindow || geometry.left === undefined || geometry.top === undefined) {
+      return false;
     }
-    childWindow.resizeTo(geometry.width, geometry.height);
+    void desktop.desktopWindow.setBounds(geometry).catch(() => applyBrowserGeometry());
+    return true;
+  };
+  const applyBrowserGeometry = (): void => {
+    try {
+      if (geometry.left !== undefined && geometry.top !== undefined) {
+        childWindow.moveTo(geometry.left, geometry.top);
+      }
+      childWindow.resizeTo(geometry.width, geometry.height);
+    } catch {
+      // Browser/OS window-management policy may reject exact geometry.
+    }
+  };
+
+  if (applyNativeBounds()) return;
+  applyBrowserGeometry();
+
+  // window.open returns before Electron's child preload is ready. Reapply the
+  // saved bounds natively after navigation, when Chromium's moveTo clamp has
+  // finished and the child bridge is available.
+  try {
+    if ((window as Window & { isDesktopApp?: boolean }).isDesktopApp) {
+      childWindow.addEventListener('load', () => { applyNativeBounds(); }, { once: true });
+    }
   } catch {
-    // Browser/OS window-management policy may reject exact geometry.
+    // The browser fallback above remains usable if child event access is denied.
   }
 }
 
@@ -191,6 +217,13 @@ function getVisibleScreens(): Array<{ left: number; top: number; width: number; 
   }
 
   const screen = window.screen as Screen & { availLeft?: number; availTop?: number; isExtended?: boolean };
+
+  // Electron can restore windows on any connected monitor. Chromium's Screen
+  // values describe only the current display, so clamping against them would
+  // move saved windows from a second display back to the main display.
+  if ((window as Window & { isDesktopApp?: boolean }).isDesktopApp) {
+    return [];
+  }
 
   // Without Screen Details permission, preserve extended-desktop coordinates.
   // The OS/browser can place them more accurately than a single-screen clamp.

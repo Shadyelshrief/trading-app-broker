@@ -8,6 +8,9 @@
     <dl class="order-confirmation__details">
       <div><dt>{{ data.order.orderSide }} Quantity</dt><dd>{{ data.order.quantity || '--' }}</dd></div>
       <div><dt>Symbol</dt><dd>{{ data.order.symbolId }}</dd></div>
+      @if (data.order.ucc) {
+        <div><dt>UCC</dt><dd>{{ data.order.ucc }}</dd></div>
+      }
       <div><dt>Order Type</dt><dd>{{ data.order.orderType }}</dd></div>
       <div><dt>Session</dt><dd>{{ data.sessionLabel || '--' }}</dd></div>
       <div><dt>Price</dt><dd>{{ data.order.orderPrice || 'Market' }}</dd></div>

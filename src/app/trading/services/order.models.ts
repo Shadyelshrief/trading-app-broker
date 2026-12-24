@@ -73,6 +73,7 @@ export interface OrderEntryForm {
   symbolId: string;
   market: string;
   orderSide: OrderSide;
+  ucc?: string;
   orderType: OrderType;
   quantity?: number;
   orderPrice?: number;

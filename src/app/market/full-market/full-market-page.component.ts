@@ -20,6 +20,7 @@ import {
   LinkedFilterGroupService,
   readLinkedFilterGroupFromState
 } from '../../shared/services/linked-filter-group.service';
+import { normalizeSharedSymbolOption } from '../../shared/utils/symbol-reference.util';
 import { FullMarketRow } from '../models/full-market-row.model';
 import { ProductDetailsDialogService } from '../price-quote/product-details-dialog.service';
 import { createFullMarketColumns } from './full-market.columns';
@@ -166,6 +167,22 @@ export class FullMarketPageComponent implements OnInit {
 
   protected openPriceQuote(row: FullMarketRow): void {
     this.productDetails.open(row);
+  }
+
+  protected handleSymbolCellClick(event: { row: FullMarketRow; field: string }): void {
+    if (event.field === 'symbolName') {
+      this.openPriceQuote(event.row);
+      return;
+    }
+
+    if (event.field !== 'symbolId') {
+      return;
+    }
+
+    const symbol = normalizeSharedSymbolOption(event.row);
+    if (symbol) {
+      this.linkedFilters.publish(this.linkedFilterGroup(), this.linkedFilterSourceId, 'symbol', symbol);
+    }
   }
 
   protected handleGridAction(event: { actionId: string; row: FullMarketRow | null }): void {

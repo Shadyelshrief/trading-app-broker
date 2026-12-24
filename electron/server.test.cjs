@@ -76,3 +76,30 @@ test('forwards feeder WebSocket upgrades to /ws', async () => {
     await rm(assetsDir, { recursive: true, force: true });
   }
 });
+
+test('uses the requested stable port across app restarts', async () => {
+  const assetsDir = await mkdtemp(path.join(tmpdir(), 'broker-desktop-'));
+  const reservation = createServer();
+  await new Promise((resolve) => reservation.listen(0, '127.0.0.1', resolve));
+  const port = reservation.address().port;
+  await new Promise((resolve) => reservation.close(resolve));
+  try {
+    const options = {
+      assetsDir,
+      brokerUrl: 'http://127.0.0.1:9090',
+      feederUrl: 'http://127.0.0.1:7070',
+      port
+    };
+    const first = await startDesktopServer(options);
+    assert.equal(first.url, `http://127.0.0.1:${port}/`);
+    await first.close();
+    const second = await startDesktopServer(options);
+    try {
+      assert.equal(second.url, first.url);
+    } finally {
+      await second.close();
+    }
+  } finally {
+    await rm(assetsDir, { recursive: true, force: true });
+  }
+});

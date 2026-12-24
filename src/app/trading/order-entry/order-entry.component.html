@@ -107,6 +107,11 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
+        <mat-label>UCC</mat-label>
+        <input matInput type="text" formControlName="ucc" autocomplete="off" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
         <mat-label>Type</mat-label>
         <mat-select formControlName="orderType">
           @for (option of orderTypeOptions; track option.value) {

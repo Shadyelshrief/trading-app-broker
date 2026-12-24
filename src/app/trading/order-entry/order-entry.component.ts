@@ -89,6 +89,7 @@ export class OrderEntryComponent implements OnInit {
       symbolId: ['', Validators.required],
       market: ['', Validators.required],
       orderSide: ['BUY' as OrderSide, Validators.required],
+      ucc: [''],
       orderType: ['LIMIT' as OrderType, Validators.required],
       quantity: [undefined as number | undefined],
       orderPrice: [undefined as number | undefined, pricePrecisionValidator],
@@ -303,6 +304,7 @@ export class OrderEntryComponent implements OnInit {
       symbolId: '',
       market: '',
       orderSide: 'BUY',
+      ucc: '',
       orderType: 'LIMIT',
       goodTill: 'DAY',
       expiryDate: this.today,
@@ -317,6 +319,7 @@ export class OrderEntryComponent implements OnInit {
     const value = this.form.getRawValue();
     return {
       ...value,
+      ucc: value.ucc.trim(),
       disclosedVolume: resolveDisclosedVolume(value),
       quantity: value.quantity ?? undefined,
       orderPrice: value.orderPrice ?? undefined,

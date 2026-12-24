@@ -57,6 +57,19 @@ describe('WorkspaceSerializerService', () => {
     expect(workspace.popouts[0].componentState['symbolId']).toBe('IHC');
   });
 
+  it('round trips multiple saved widgets with their separate positions', () => {
+    const popouts = [
+      { id: 'LEFT', geometry: { left: 110, top: 75, width: 800, height: 600 }, layout: { root: { type: 'component', componentType: 'indices' } } },
+      { id: 'RIGHT', geometry: { left: 2040, top: 125, width: 900, height: 650 }, layout: { root: { type: 'component', componentType: 'spectrum' } } }
+    ];
+    const saved = service.serializeWorkspace({ name: 'Two screens', mainLayout: {}, popouts });
+    const restored = service.deserializeWorkspace(JSON.parse(JSON.stringify(saved)));
+
+    expect(restored?.popouts.map(({ id, geometry }) => ({ id, geometry }))).toEqual(
+      popouts.map(({ id, geometry }) => ({ id, geometry }))
+    );
+  });
+
   it('migrates legacy Golden Layout JSON and rejects future versions safely', () => {
     const legacy = service.deserializeWorkspace({
       root: { type: 'component', componentType: 'full-market' },
